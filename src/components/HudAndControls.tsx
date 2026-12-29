@@ -13,9 +13,11 @@ import {
   Play,
   RotateCcw,
   ScrollText,
+  Settings,
   Sparkles,
   Store,
   Swords,
+  Trash2,
   Users,
   Volume2,
   VolumeX,
@@ -41,6 +43,7 @@ interface TopHudProps {
   claimableQuests?: number;
   onToggleMute: () => void;
   onTogglePause: () => void;
+  onOpenSettings: () => void;
   onOpenMenu: () => void;
   onOpenClasses: () => void;
   onOpenStation?: (station: TownStationId) => void;
@@ -55,6 +58,7 @@ export function TopHud({
   claimableQuests = 0,
   onToggleMute,
   onTogglePause,
+  onOpenSettings,
   onOpenMenu,
   onOpenClasses,
   onOpenStation,
@@ -158,6 +162,14 @@ export function TopHud({
               className="rpg-btn-stone w-9 h-9 rounded flex items-center justify-center text-slate-100"
             >
               {muted ? <VolumeX size={16} /> : <Volume2 size={16} />}
+            </button>
+            <button
+              onClick={onOpenSettings}
+              aria-label="Settings"
+              title="Settings"
+              className="rpg-btn-stone w-9 h-9 rounded flex items-center justify-center text-slate-100"
+            >
+              <Settings size={16} />
             </button>
             <button
               onClick={onOpenMenu}
@@ -310,6 +322,7 @@ interface MainMenuModalProps {
   onGoTown: () => void;
   onRestartStage: () => void;
   onPlayStage: () => void;
+  onOpenSettings: () => void;
 }
 
 export function MainMenuModal({
@@ -322,6 +335,7 @@ export function MainMenuModal({
   onGoTown,
   onRestartStage,
   onPlayStage,
+  onOpenSettings,
 }: MainMenuModalProps) {
   if (!open) return null;
 
@@ -421,10 +435,217 @@ export function MainMenuModal({
         </div>
 
         <button
+          onClick={onOpenSettings}
+          className="rpg-btn-stone w-full h-11 rounded-lg font-pixel text-[10px] text-amber-200 flex items-center justify-center gap-1.5"
+        >
+          <Settings size={14} /> Settings &amp; Reset
+        </button>
+
+        <button
           onClick={onClose}
           className="w-full h-11 rounded-lg bg-gradient-to-b from-emerald-600 to-emerald-800 border-2 border-emerald-400 font-pixel text-[11px] text-white flex items-center justify-center gap-1.5 active:scale-95"
         >
           <Play size={14} /> Resume
+        </button>
+      </div>
+    </div>
+  );
+}
+
+interface SettingsModalProps {
+  open: boolean;
+  muted: boolean;
+  heroClass: HeroClass;
+  heroLevel: number;
+  mode: GameMode;
+  onClose: () => void;
+  onToggleMute: () => void;
+  onGoTitle: () => void;
+  onResetHero: () => void;
+  onResetAll: () => void;
+}
+
+export function SettingsModal({
+  open,
+  muted,
+  heroClass,
+  heroLevel,
+  mode,
+  onClose,
+  onToggleMute,
+  onGoTitle,
+  onResetHero,
+  onResetAll,
+}: SettingsModalProps) {
+  const [confirmMode, setConfirmMode] = useState<'none' | 'hero' | 'all'>('none');
+
+  if (!open) return null;
+
+  const className = CLASS_META[heroClass].name;
+
+  const handleClose = () => {
+    setConfirmMode('none');
+    onClose();
+  };
+
+  const handleGoTitle = () => {
+    setConfirmMode('none');
+    onGoTitle();
+  };
+
+  const handleConfirmHero = () => {
+    setConfirmMode('none');
+    onResetHero();
+  };
+
+  const handleConfirmAll = () => {
+    setConfirmMode('none');
+    onResetAll();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4 safe-bottom">
+      <div className="rpg-panel w-full sm:w-[92%] max-w-md rounded-t-2xl sm:rounded-xl p-4 space-y-3">
+        <div className="flex items-center justify-between pb-2 border-b border-[#343b55]">
+          <div className="flex items-center gap-2">
+            <Settings size={18} className="text-[#fde047]" />
+            <h2 className="font-pixel text-sm text-[#fde68a]">Settings &amp; Reset</h2>
+          </div>
+          <button
+            onClick={handleClose}
+            aria-label="Close Settings"
+            className="rpg-btn-stone w-9 h-9 rounded flex items-center justify-center text-white"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        {/* Audio & Navigation */}
+        <div className="space-y-2">
+          <button
+            onClick={onToggleMute}
+            className="rpg-btn-stone w-full min-h-[48px] px-3.5 py-2.5 rounded-lg flex items-center justify-between gap-2 text-left"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              {muted ? (
+                <VolumeX size={18} className="text-rose-300 shrink-0" />
+              ) : (
+                <Volume2 size={18} className="text-emerald-300 shrink-0" />
+              )}
+              <div className="min-w-0">
+                <div className="font-pixel text-[10px] text-white">Sound Effects</div>
+                <div className="text-[10px] text-slate-300">Combat, loot &amp; UI audio</div>
+              </div>
+            </div>
+            <span
+              className={`shrink-0 px-2 py-0.5 rounded font-pixel text-[9px] border ${
+                muted
+                  ? 'bg-rose-950/60 border-rose-500/70 text-rose-200'
+                  : 'bg-emerald-950/60 border-emerald-500/70 text-emerald-200'
+              }`}
+            >
+              {muted ? 'OFF' : 'ON'}
+            </span>
+          </button>
+
+          {mode !== 'title' && (
+            <button
+              onClick={handleGoTitle}
+              className="rpg-btn-stone w-full min-h-[48px] px-3.5 py-2.5 rounded-lg flex items-center gap-2.5 text-left"
+            >
+              <Home size={18} className="text-amber-300 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-pixel text-[10px] text-amber-200">Title Screen</div>
+                <div className="text-[10px] text-slate-300">Progress is saved automatically</div>
+              </div>
+            </button>
+          )}
+        </div>
+
+        {/* Reset Zone */}
+        <div className="pt-2 border-t border-[#343b55] space-y-2">
+          <div className="font-pixel text-[9px] text-rose-300 uppercase tracking-wider px-0.5">
+            Reset Data
+          </div>
+
+          {confirmMode === 'hero' ? (
+            <div className="p-3 rounded-lg bg-amber-950/45 border border-amber-500/70 space-y-2.5">
+              <div className="text-[11px] text-amber-100 leading-snug">
+                Reset <span className="font-bold text-amber-300">{className} (Lv.{heroLevel})</span> back to Lv.1 with starter gear? Other heroes stay safe.
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setConfirmMode('none')}
+                  className="rpg-btn-stone h-10 rounded-lg font-pixel text-[10px] text-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmHero}
+                  className="h-10 rounded-lg bg-gradient-to-b from-amber-600 to-amber-800 border-2 border-amber-300 font-pixel text-[10px] text-white active:scale-95"
+                >
+                  Yes, Reset
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmMode('hero')}
+              className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#261e12] border border-amber-600/60 hover:border-amber-400 flex items-center gap-2.5 text-left active:scale-[0.98] transition-transform"
+            >
+              <RotateCcw size={18} className="text-amber-300 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-pixel text-[10px] text-amber-200 truncate">
+                  Reset {className}
+                </div>
+                <div className="text-[10px] text-slate-300 truncate">
+                  Restart Lv.{heroLevel} hero from scratch
+                </div>
+              </div>
+            </button>
+          )}
+
+          {confirmMode === 'all' ? (
+            <div className="p-3 rounded-lg bg-rose-950/55 border border-rose-500/80 space-y-2.5">
+              <div className="text-[11px] text-rose-100 leading-snug">
+                Delete <span className="font-bold text-rose-300">all 12 heroes</span>, items, Skill Books, gold, quests, and stages permanently?
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setConfirmMode('none')}
+                  className="rpg-btn-stone h-10 rounded-lg font-pixel text-[10px] text-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmAll}
+                  className="h-10 rounded-lg bg-gradient-to-b from-rose-600 to-rose-800 border-2 border-rose-300 font-pixel text-[10px] text-white active:scale-95"
+                >
+                  Delete All
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmMode('all')}
+              className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-[#2a131a] border border-rose-600/60 hover:border-rose-400 flex items-center gap-2.5 text-left active:scale-[0.98] transition-transform"
+            >
+              <Trash2 size={18} className="text-rose-300 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-pixel text-[10px] text-rose-200 truncate">Reset All Data</div>
+                <div className="text-[10px] text-slate-300 truncate">
+                  Wipe every hero, item &amp; progress
+                </div>
+              </div>
+            </button>
+          )}
+        </div>
+
+        <button
+          onClick={handleClose}
+          className="w-full h-11 rounded-lg bg-gradient-to-b from-emerald-600 to-emerald-800 border-2 border-emerald-400 font-pixel text-[11px] text-white flex items-center justify-center gap-1.5 active:scale-95"
+        >
+          Done
         </button>
       </div>
     </div>

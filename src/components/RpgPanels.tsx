@@ -2651,11 +2651,20 @@ export function RpgPanels({
                                 flashToast(`Need ${adv.goldCost.toLocaleString()}g`, '#fb7185');
                                 return;
                               }
-                              onUpdateSave((prev) => ({
-                                ...prev,
-                                gold: prev.gold - adv.goldCost,
-                                advancedClass: adv.id,
-                              }));
+                              onUpdateSave((prev) => {
+                                const nextRanks = { ...(prev.skillRanks ?? {}) };
+                                for (const s of adv.skills) {
+                                  if (typeof nextRanks[s.id] !== 'number' || !Number.isFinite(nextRanks[s.id]) || nextRanks[s.id] < 1) {
+                                    nextRanks[s.id] = 1;
+                                  }
+                                }
+                                return {
+                                  ...prev,
+                                  gold: prev.gold - adv.goldCost,
+                                  advancedClass: adv.id,
+                                  skillRanks: nextRanks,
+                                };
+                              });
                               sfx.playLevelUp();
                               flashToast(`AWAKENED: ${adv.name.toUpperCase()}!`, adv.glow);
                             }}

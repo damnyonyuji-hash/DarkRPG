@@ -22,13 +22,20 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
   const starter = createStarterSave(cls);
   if (!existing) return starter;
   const merged = { ...starter, ...existing };
-  const validIds = new Set(CLASS_META[cls].skills.map((s) => s.id));
+  const baseValidIds = new Set(CLASS_META[cls].skills.map((s) => s.id));
+  const advForClass = Object.values(ADVANCED_CLASSES).filter((a) => a.baseClass === cls);
+  const advValidIds = new Set(advForClass.flatMap((a) => a.skills.map((s) => s.id)));
   const defaultRanks = getDefaultSkillRanks(cls);
   const rawRanks = existing.skillRanks && typeof existing.skillRanks === 'object' ? existing.skillRanks : {};
   const skillRanks: Record<string, number> = { ...defaultRanks };
+  // Initialize all Advanced Class skills independently at rank 1 (never inherit base class rank)
+  for (const advSkillId of advValidIds) {
+    skillRanks[advSkillId] = 1;
+  }
   for (const [k, v] of Object.entries(rawRanks)) {
-    if (validIds.has(k) && typeof v === 'number' && Number.isFinite(v)) {
-      skillRanks[k] = Math.max(0, Math.min(5, Math.floor(v)));
+    if ((baseValidIds.has(k) || advValidIds.has(k)) && typeof v === 'number' && Number.isFinite(v)) {
+      const minR = advValidIds.has(k) ? 1 : 0;
+      skillRanks[k] = Math.max(minR, Math.min(5, Math.floor(v)));
     }
   }
   // Ensure starter 5 skills are at least rank 1 if no ranks were saved before
@@ -45,14 +52,14 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
   const equippedSkills =
     Array.isArray(existing.equippedSkills) && existing.equippedSkills.length === 5
       ? existing.equippedSkills.map((id, i) =>
-          validIds.has(id) && (skillRanks[id] ?? 0) > 0 ? id : defaultEquipped[i]
+          baseValidIds.has(id) && (skillRanks[id] ?? 0) > 0 ? id : defaultEquipped[i]
         )
       : defaultEquipped;
 
   const skillPoints =
     typeof existing.skillPoints === 'number' && Number.isFinite(existing.skillPoints)
       ? Math.max(0, Math.floor(existing.skillPoints))
-      : Math.max(2, (merged.level || 1) + 1);
+      : 0;
 
   const forgeShards =
     typeof existing.forgeShards === 'number' && Number.isFinite(existing.forgeShards)
@@ -160,6 +167,18 @@ export function loadSaveRoot(): SaveRoot {
     activeClass: 'mage',
     characters: chars,
     muted: false,
+  };
+}
+
+export function createFreshSaveRoot(activeClass: HeroClass = 'mage', muted = false): SaveRoot {
+  const chars = {} as Record<HeroClass, CharacterSave>;
+  for (const c of HERO_CLASSES) {
+    chars[c] = createStarterSave(c);
+  }
+  return {
+    activeClass,
+    characters: chars,
+    muted,
   };
 }
 

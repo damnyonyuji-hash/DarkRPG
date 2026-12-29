@@ -54,9 +54,11 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     equipped.some((s) => s.id === fusion.firstSkillId) &&
     equipped.some((s) => s.id === fusion.secondSkillId);
 
-  const advRank = activeAdv
-    ? Math.max(1, Math.min(5, 1 + Math.floor((save.level - 12) / 4)))
-    : 0;
+  const rankFor = (skId: string): number => {
+    const val = ranks[skId];
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    return activeAdv ? 1 : 0;
+  };
 
   const bookCounts = save.skillBooks ?? {};
   const totalBooksOwned = RARITY_ORDER.reduce((sum, r) => sum + Math.max(0, bookCounts[r] ?? 0), 0);
@@ -104,26 +106,21 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
   };
 
   const canUnlockSkill = (sk: SkillDef): boolean => {
-    if (activeAdv) return false;
-    const rank = ranks[sk.id] ?? 0;
+    const rank = rankFor(sk.id);
     if (rank >= sk.maxRank) return false;
     const cost = getSkillUpgradeCost(rank);
     if (sp < cost) return false;
-    if (sk.requires && (ranks[sk.requires] ?? 0) <= 0) return false;
+    if (!activeAdv && sk.requires && (ranks[sk.requires] ?? 0) <= 0) return false;
     return true;
   };
 
   const handleUpgrade = (sk: SkillDef) => {
-    if (activeAdv) {
-      onToast(`${activeAdv.name} skills auto-scale with Hero Level!`, activeAdv.glow);
-      return;
-    }
-    const rank = ranks[sk.id] ?? 0;
+    const rank = rankFor(sk.id);
     if (rank >= sk.maxRank) {
       onToast('Already MAX rank', '#94a3b8');
       return;
     }
-    if (sk.requires && (ranks[sk.requires] ?? 0) <= 0) {
+    if (!activeAdv && sk.requires && (ranks[sk.requires] ?? 0) <= 0) {
       const parent = skills.find((s) => s.id === sk.requires);
       onToast(`Unlock ${parent?.name ?? 'parent skill'} first`, '#fbbf24');
       return;
@@ -136,7 +133,13 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
 
     onUpdateSave((prev) => {
       const prevRanks = { ...getDefaultSkillRanks(prev.heroClass), ...(prev.skillRanks ?? {}) };
-      const curRank = prevRanks[sk.id] ?? 0;
+      const advActive = getActiveAdvancedClass(prev);
+      const curRank =
+        typeof prevRanks[sk.id] === 'number' && Number.isFinite(prevRanks[sk.id])
+          ? prevRanks[sk.id]
+          : advActive
+          ? 1
+          : 0;
       const c = getSkillUpgradeCost(curRank);
       if ((prev.skillPoints ?? 0) < c || curRank >= sk.maxRank) return prev;
       prevRanks[sk.id] = curRank + 1;
@@ -197,8 +200,9 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
   const handleReset = () => {
     const defaultRanks = getDefaultSkillRanks(save.heroClass);
     const invested = skills.reduce((sum, s) => {
-      const base = defaultRanks[s.id] ?? 0;
-      return sum + getSkillTotalInvested(base, ranks[s.id] ?? base);
+      const base = activeAdv ? 1 : (defaultRanks[s.id] ?? 0);
+      const cur = rankFor(s.id);
+      return sum + getSkillTotalInvested(base, cur);
     }, 0);
     if (invested <= 0) {
       onToast('Nothing to reset', '#94a3b8');
@@ -210,16 +214,34 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     }
 
     onUpdateSave((prev) => {
+      const advActive = getActiveAdvancedClass(prev);
       const defRanks = getDefaultSkillRanks(prev.heroClass);
-      const refund = CLASS_META[prev.heroClass].skills.reduce((sum, s) => {
+      const nextRanks = { ...defRanks, ...(prev.skillRanks ?? {}) };
+      let refund = 0;
+      if (advActive) {
+        for (const s of advActive.skills) {
+          const cur = Math.max(1, nextRanks[s.id] ?? 1);
+          refund += getSkillTotalInvested(1, cur);
+          nextRanks[s.id] = 1;
+        }
+        return {
+          ...prev,
+          gold: prev.gold - resetCost,
+          skillPoints: (prev.skillPoints ?? 0) + refund,
+          skillRanks: nextRanks,
+        };
+      }
+      for (const s of CLASS_META[prev.heroClass].skills) {
         const base = defRanks[s.id] ?? 0;
-        return sum + getSkillTotalInvested(base, prev.skillRanks?.[s.id] ?? base);
-      }, 0);
+        const cur = nextRanks[s.id] ?? base;
+        refund += getSkillTotalInvested(base, cur);
+        nextRanks[s.id] = base;
+      }
       return {
         ...prev,
         gold: prev.gold - resetCost,
         skillPoints: (prev.skillPoints ?? 0) + refund,
-        skillRanks: defRanks,
+        skillRanks: nextRanks,
         equippedSkills: getDefaultEquippedSkills(prev.heroClass),
       };
     });
@@ -257,9 +279,8 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
               {activeAdv ? `${activeAdv.name} Kit` : `${meta.name} Tree`}
             </div>
             <div className="text-[10px] text-slate-300 tabular-nums">
-              {activeAdv
-                ? `Awakened · Auto-scales w/ Lv.${save.level}`
-                : <>SP: <span className={sp > 0 ? 'text-sky-300 font-bold' : 'text-slate-400'}>{sp}</span> · Lv.{save.level}</>}
+              {activeAdv && <span style={{ color: activeAdv.glow }}>Awakened · </span>}
+              SP: <span className={sp > 0 ? 'text-sky-300 font-bold' : 'text-slate-400'}>{sp}</span> · Lv.{save.level}
             </div>
           </div>
         </div>
@@ -273,9 +294,8 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
         </button>
       </div>
 
-      {/* Tiered Skill Book Shelf (Primary Source of SP!) */}
-      {!activeAdv && (
-        <div className="bg-[#111525] border border-sky-500/40 rounded-xl p-2.5 space-y-2">
+      {/* Tiered Skill Book Shelf (Primary Source of SP — works for BOTH Base & Advanced Class!) */}
+      <div className="bg-[#111525] border border-sky-500/40 rounded-xl p-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 min-w-0">
               <BookOpen size={13} className="text-sky-300 shrink-0" />
@@ -325,7 +345,6 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
             </div>
           )}
         </div>
-      )}
 
       {/* Equipped 5-Slot Combat Loadout Strip */}
       <div className="bg-[#101424] border border-[#4a3e23] rounded-xl p-2.5 space-y-2">
@@ -341,7 +360,7 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
         <div className="grid grid-cols-5 gap-1.5">
           {equipped.map((sk, idx) => {
             const selected = targetSlot === idx;
-            const rk = activeAdv ? advRank : (ranks[sk.id] ?? 1);
+            const rk = Math.max(1, rankFor(sk.id));
             return (
               <button
                 key={`${idx}_${sk.id}`}
@@ -482,14 +501,14 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
 
               <div className={`grid gap-2 ${tierSkills.length === 2 || tierSkills.length === 4 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'}`}>
                 {tierSkills.map((sk) => {
-                  const rank = activeAdv ? advRank : (ranks[sk.id] ?? 0);
+                  const rank = rankFor(sk.id);
                   const unlocked = Boolean(activeAdv) || rank > 0;
                   const parentSkill = sk.requires ? skills.find((s) => s.id === sk.requires) : undefined;
                   const prereqMet = Boolean(activeAdv) || !sk.requires || (ranks[sk.requires] ?? 0) > 0;
                   const equippedIdx = equipped.findIndex((e) => e.id === sk.id);
                   const upgradeable = canUnlockSkill(sk);
                   const effRank = Math.max(1, rank);
-                  const isMax = Boolean(activeAdv) || rank >= sk.maxRank;
+                  const isMax = rank >= sk.maxRank;
                   const curMultPct = Math.round(getSkillRankMultiplier(effRank) * 100);
                   const nextMultPct = Math.round(getSkillRankMultiplier(Math.min(sk.maxRank, effRank + 1)) * 100);
                   const curCd = getSkillRankCooldown(sk.cooldown, effRank);

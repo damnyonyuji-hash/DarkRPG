@@ -1369,10 +1369,7 @@ export class DarkriseEngine {
       return;
     }
 
-    const isAdv = Boolean(getActiveAdvancedClass(this.save));
-    const rank = isAdv
-      ? Math.max(1, Math.min(5, 1 + Math.floor((this.save.level - 12) / 4)))
-      : Math.max(1, this.save.skillRanks?.[skill.id] ?? 1);
+    const rank = Math.max(1, this.save.skillRanks?.[skill.id] ?? 1);
     const rMult = getSkillRankMultiplier(rank);
 
     this.hero.mp -= skill.manaCost;

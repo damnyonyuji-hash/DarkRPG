@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { Home, Play, RotateCcw, Swords } from 'lucide-react';
-import { MainMenuModal, TouchControls, TopHud } from './components/HudAndControls';
+import { Home, Play, RotateCcw, Settings, Swords } from 'lucide-react';
+import { MainMenuModal, SettingsModal, TouchControls, TopHud } from './components/HudAndControls';
 import { RpgPanels } from './components/RpgPanels';
 import { sfx } from './game/audio';
 import {
@@ -17,8 +17,9 @@ import {
   getTownClaimableQuestCount,
 } from './game/constants';
 import { DarkriseEngine } from './game/engine';
+import { createStarterSave } from './game/loot';
 import { getHeroPortraitDataUrl } from './game/sprites';
-import { SaveRoot, loadSaveRoot, persistSaveRoot } from './game/storage';
+import { SaveRoot, createFreshSaveRoot, loadSaveRoot, persistSaveRoot } from './game/storage';
 import {
   CharacterSave,
   Difficulty,
@@ -93,6 +94,7 @@ export default function App() {
 
   const [mode, setMode] = useState<GameMode>('title');
   const [menuOpen, setMenuOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [panel, setPanel] = useState<OverlayPanel>('none');
   const [hud, setHud] = useState<HudSnapshot>(() => makeInitialHud(activeSave));
   const [stageSummary, setStageSummary] = useState<HudSnapshot | null>(null);
@@ -298,9 +300,73 @@ export default function App() {
 
   const handleClosePanel = () => {
     setPanel('none');
-    if (mode === 'battle' && !menuOpen) {
+    if (mode === 'battle' && !menuOpen && !settingsOpen) {
       engineRef.current?.setPaused(false);
     }
+  };
+
+  const handleOpenSettings = () => {
+    engineRef.current?.clearInputs();
+    setMenuOpen(false);
+    setSettingsOpen(true);
+    if (mode === 'battle') {
+      engineRef.current?.setPaused(true);
+    }
+  };
+
+  const handleCloseSettings = () => {
+    setSettingsOpen(false);
+    if (mode === 'battle' && panel === 'none' && !menuOpen) {
+      engineRef.current?.setPaused(false);
+    }
+  };
+
+  const handleGoTitle = () => {
+    setSettingsOpen(false);
+    setMenuOpen(false);
+    setPanel('none');
+    setStageSummary(null);
+    setMode('title');
+    engineRef.current?.setMode('title');
+  };
+
+  const handleResetCurrentHero = () => {
+    const cls = saveRoot.activeClass;
+    const freshHero = createStarterSave(cls);
+    setSaveRoot((prev) => {
+      const updated: SaveRoot = {
+        ...prev,
+        characters: { ...prev.characters, [cls]: freshHero },
+      };
+      persistSaveRoot(updated);
+      engineRef.current?.syncSave(freshHero);
+      return updated;
+    });
+    setHud(makeInitialHud(freshHero));
+    setSettingsOpen(false);
+    setPanel('none');
+    setStageSummary(null);
+    if (mode === 'battle') {
+      setMode('town');
+      engineRef.current?.setMode('town');
+    }
+    sfx.playSpell();
+  };
+
+  const handleResetAllData = () => {
+    const freshRoot = createFreshSaveRoot(saveRoot.activeClass, saveRoot.muted);
+    persistSaveRoot(freshRoot);
+    setSaveRoot(freshRoot);
+    const active = freshRoot.characters[freshRoot.activeClass];
+    engineRef.current?.syncSave(active);
+    setHud(makeInitialHud(active));
+    setSettingsOpen(false);
+    setMenuOpen(false);
+    setPanel('none');
+    setStageSummary(null);
+    setMode('title');
+    engineRef.current?.setMode('title');
+    sfx.playSpell();
   };
 
   const showSplitPortrait = isPortrait && (mode === 'battle' || mode === 'town');
@@ -326,6 +392,7 @@ export default function App() {
             claimableQuests={totalClaimableQuests}
             onToggleMute={handleToggleMute}
             onTogglePause={() => engineRef.current?.setPaused(!hud.paused)}
+            onOpenSettings={handleOpenSettings}
             onOpenMenu={handleOpenMenu}
             onOpenClasses={() => handleOpenPanel('classes')}
             onOpenStation={(st) => handleOpenPanel(st)}
@@ -384,6 +451,14 @@ export default function App() {
       {/* ===== TITLE SCREEN OVERLAY ===== */}
       {mode === 'title' && (
         <div className="fixed inset-0 z-30 flex flex-col items-center justify-center bg-gradient-to-b from-[#0b0e1acc] via-[#0d0f17b3] to-[#08090ff2] px-4 py-6 overflow-y-auto rpg-scroll">
+          <button
+            onClick={handleOpenSettings}
+            aria-label="Settings"
+            className="rpg-btn-stone absolute top-3 right-3 h-9 px-2.5 rounded-lg flex items-center gap-1.5 font-pixel text-[9px] text-amber-200 z-40"
+          >
+            <Settings size={15} />
+            <span>Settings</span>
+          </button>
           <div className="w-full max-w-2xl flex flex-col items-center text-center gap-4">
             <div>
               <h1 className="font-pixel text-3xl sm:text-5xl text-[#fde68a] tracking-wider drop-shadow-[0_4px_0_#451a03]">
@@ -575,6 +650,21 @@ export default function App() {
         onGoTown={handleGoTown}
         onRestartStage={() => handleDeploy(hud.locationId, hud.difficulty)}
         onPlayStage={() => handleDeploy(activeSave.lastLocation || 1, activeSave.difficulty)}
+        onOpenSettings={handleOpenSettings}
+      />
+
+      {/* ===== SETTINGS & RESET MODAL ===== */}
+      <SettingsModal
+        open={settingsOpen}
+        muted={saveRoot.muted}
+        heroClass={saveRoot.activeClass}
+        heroLevel={activeSave.level}
+        mode={mode}
+        onClose={handleCloseSettings}
+        onToggleMute={handleToggleMute}
+        onGoTitle={handleGoTitle}
+        onResetHero={handleResetCurrentHero}
+        onResetAll={handleResetAllData}
       />
 
       {/* ===== RPG OVERLAY PANELS ===== */}
