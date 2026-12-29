@@ -1,0 +1,6 @@
+{
+  "name": "Darkrise: Pixel Action RPG",
+  "description": "Fast-paced retro pixel action RPG with 4 hero classes, 100 locations across 3 difficulties, portals, defective enemies, 8 gear slots, 6 rarities, gem socketing, gem combining, and blacksmith forging. Optimized for mobile portrait and desktop.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

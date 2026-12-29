@@ -1,0 +1,99 @@
+@import "tailwindcss";
+
+@theme {
+  --font-pixel: "Silkscreen", monospace;
+  --font-ui: "Chakra Petch", system-ui, sans-serif;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #0d0f17;
+    font-family: var(--font-ui);
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+}
+
+.font-pixel {
+  font-family: var(--font-pixel);
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+.pixelated {
+  image-rendering: -moz-crisp-edges;
+  image-rendering: -webkit-crisp-edges;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Custom beveled dark-stone RPG panel borders */
+.rpg-panel {
+  background: linear-gradient(180deg, #1d2133 0%, #121521 100%);
+  border: 2px solid #3c425c;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.45),
+    0 6px 18px rgba(0, 0, 0, 0.55);
+}
+
+.rpg-gold-frame {
+  border: 2px solid #b88930;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 232, 160, 0.4),
+    inset 0 -2px 0 rgba(90, 58, 12, 0.6),
+    0 4px 12px rgba(0, 0, 0, 0.5);
+}
+
+.hex-clip {
+  clip-path: polygon(50% 0%, 95% 25%, 95% 75%, 50% 100%, 5% 75%, 5% 25%);
+}
+
+.rpg-btn-stone {
+  background: linear-gradient(180deg, #4b5575 0%, #323952 55%, #24293d 100%);
+  border: 2px solid #6b769c;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.45),
+    0 4px 10px rgba(0, 0, 0, 0.5);
+  transition: transform 80ms ease, filter 80ms ease;
+}
+
+.rpg-btn-stone:active,
+.rpg-btn-stone[data-active="true"] {
+  transform: translateY(2px) scale(0.96);
+  filter: brightness(1.22);
+  border-color: #d6a949;
+}
+
+.rpg-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.rpg-scroll::-webkit-scrollbar-track {
+  background: #0d0f17;
+}
+.rpg-scroll::-webkit-scrollbar-thumb {
+  background: #3a405a;
+  border-radius: 3px;
+}
