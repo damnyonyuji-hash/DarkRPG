@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowLeftRight, Lock, RotateCcw, Sparkles } from 'lucide-react';
+import { ArrowDown, ArrowLeftRight, BookOpen, Lock, RotateCcw, Sparkles } from 'lucide-react';
 import { sfx } from '../game/audio';
 import {
   CLASS_META,
+  RARITY_META,
+  RARITY_ORDER,
+  SKILL_BOOK_META,
   SKILL_FUSIONS,
   getActiveAdvancedClass,
   getDefaultEquippedSkills,
@@ -11,10 +14,12 @@ import {
   getSkillRankBonusNote,
   getSkillRankCooldown,
   getSkillRankMultiplier,
+  getSkillTotalInvested,
+  getSkillUpgradeCost,
   skillResetCost,
 } from '../game/constants';
 import { getHeroPortraitDataUrl } from '../game/sprites';
-import { CharacterSave, SkillDef } from '../game/types';
+import { CharacterSave, Rarity, SkillDef } from '../game/types';
 import { SkillIconSvg } from './SkillIcon';
 
 interface SkillTreePanelProps {
@@ -53,11 +58,57 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     ? Math.max(1, Math.min(5, 1 + Math.floor((save.level - 12) / 4)))
     : 0;
 
+  const bookCounts = save.skillBooks ?? {};
+  const totalBooksOwned = RARITY_ORDER.reduce((sum, r) => sum + Math.max(0, bookCounts[r] ?? 0), 0);
+  const totalBooksSp = RARITY_ORDER.reduce(
+    (sum, r) => sum + Math.max(0, bookCounts[r] ?? 0) * SKILL_BOOK_META[r].sp,
+    0
+  );
+
+  const handleReadBook = (rarity: Rarity) => {
+    const cnt = Math.max(0, save.skillBooks?.[rarity] ?? 0);
+    if (cnt <= 0) return;
+    const metaBook = SKILL_BOOK_META[rarity];
+    onUpdateSave((prev) => {
+      const cur = Math.max(0, prev.skillBooks?.[rarity] ?? 0);
+      if (cur <= 0) return prev;
+      return {
+        ...prev,
+        skillPoints: (prev.skillPoints ?? 0) + metaBook.sp,
+        skillBooks: { ...(prev.skillBooks ?? {}), [rarity]: cur - 1 },
+      };
+    });
+    if (rarity === 'legendary' || rarity === 'unique' || rarity === 'epic') sfx.playLevelUp();
+    else sfx.playSpell();
+    onToast(`Read ${metaBook.name} → +${metaBook.sp} SP!`, RARITY_META[rarity].color);
+  };
+
+  const handleReadAllBooks = () => {
+    if (totalBooksOwned <= 0) return;
+    const gained = totalBooksSp;
+    onUpdateSave((prev) => {
+      const prevBooks = prev.skillBooks ?? {};
+      const sumSp = RARITY_ORDER.reduce(
+        (acc, r) => acc + Math.max(0, prevBooks[r] ?? 0) * SKILL_BOOK_META[r].sp,
+        0
+      );
+      if (sumSp <= 0) return prev;
+      return {
+        ...prev,
+        skillPoints: (prev.skillPoints ?? 0) + sumSp,
+        skillBooks: { common: 0, uncommon: 0, rare: 0, epic: 0, legendary: 0, unique: 0 },
+      };
+    });
+    sfx.playLevelUp();
+    onToast(`Read ${totalBooksOwned} Book(s) → +${gained} SP!`, '#38bdf8');
+  };
+
   const canUnlockSkill = (sk: SkillDef): boolean => {
     if (activeAdv) return false;
     const rank = ranks[sk.id] ?? 0;
     if (rank >= sk.maxRank) return false;
-    if (sp <= 0) return false;
+    const cost = getSkillUpgradeCost(rank);
+    if (sp < cost) return false;
     if (sk.requires && (ranks[sk.requires] ?? 0) <= 0) return false;
     return true;
   };
@@ -68,8 +119,8 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
       return;
     }
     const rank = ranks[sk.id] ?? 0;
-    if (sp <= 0) {
-      onToast('No Skill Points left — level up!', '#fb7185');
+    if (rank >= sk.maxRank) {
+      onToast('Already MAX rank', '#94a3b8');
       return;
     }
     if (sk.requires && (ranks[sk.requires] ?? 0) <= 0) {
@@ -77,18 +128,21 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
       onToast(`Unlock ${parent?.name ?? 'parent skill'} first`, '#fbbf24');
       return;
     }
-    if (rank >= sk.maxRank) {
-      onToast('Already MAX rank', '#94a3b8');
+    const cost = getSkillUpgradeCost(rank);
+    if (sp < cost) {
+      onToast(`Need ${cost} SP — read Skill Books from Map or Shop!`, '#fb7185');
       return;
     }
 
     onUpdateSave((prev) => {
       const prevRanks = { ...getDefaultSkillRanks(prev.heroClass), ...(prev.skillRanks ?? {}) };
       const curRank = prevRanks[sk.id] ?? 0;
+      const c = getSkillUpgradeCost(curRank);
+      if ((prev.skillPoints ?? 0) < c || curRank >= sk.maxRank) return prev;
       prevRanks[sk.id] = curRank + 1;
       return {
         ...prev,
-        skillPoints: Math.max(0, (prev.skillPoints ?? 0) - 1),
+        skillPoints: Math.max(0, (prev.skillPoints ?? 0) - c),
         skillRanks: prevRanks,
       };
     });
@@ -98,12 +152,12 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
 
     if (rank === 0) {
       sfx.playLevelUp();
-      onToast(`Unlocked ${sk.name}!`, sk.glow);
+      onToast(`Unlocked ${sk.name} (-${cost} SP)!`, sk.glow);
     } else {
       const nextPow = Math.round(getSkillRankMultiplier(rank + 1) * 100);
       const nextCd = getSkillRankCooldown(sk.cooldown, rank + 1);
-      sfx.playLoot();
-      onToast(`${sk.name} → R${rank + 1} (${nextPow}% PWR · ${nextCd}s CD)`, sk.glow);
+      sfx.playLevelUp();
+      onToast(`${sk.name} → R${rank + 1} (${nextPow}% PWR · ${nextCd}s CD · NEW EFFECT!)`, sk.glow);
     }
   };
 
@@ -144,7 +198,7 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     const defaultRanks = getDefaultSkillRanks(save.heroClass);
     const invested = skills.reduce((sum, s) => {
       const base = defaultRanks[s.id] ?? 0;
-      return sum + Math.max(0, (ranks[s.id] ?? base) - base);
+      return sum + getSkillTotalInvested(base, ranks[s.id] ?? base);
     }, 0);
     if (invested <= 0) {
       onToast('Nothing to reset', '#94a3b8');
@@ -159,7 +213,7 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
       const defRanks = getDefaultSkillRanks(prev.heroClass);
       const refund = CLASS_META[prev.heroClass].skills.reduce((sum, s) => {
         const base = defRanks[s.id] ?? 0;
-        return sum + Math.max(0, (prev.skillRanks?.[s.id] ?? base) - base);
+        return sum + getSkillTotalInvested(base, prev.skillRanks?.[s.id] ?? base);
       }, 0);
       return {
         ...prev,
@@ -218,6 +272,60 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
           <span className="tabular-nums">{resetCost}g</span>
         </button>
       </div>
+
+      {/* Tiered Skill Book Shelf (Primary Source of SP!) */}
+      {!activeAdv && (
+        <div className="bg-[#111525] border border-sky-500/40 rounded-xl p-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <BookOpen size={13} className="text-sky-300 shrink-0" />
+              <span className="font-pixel text-[9px] text-sky-200 truncate">
+                Skill Books · Upgrades: 5 / 15 / 25 / 50 SP
+              </span>
+            </div>
+            {totalBooksOwned > 0 && (
+              <button
+                onClick={handleReadAllBooks}
+                className="px-2.5 h-7 rounded-md bg-gradient-to-b from-sky-500 to-sky-700 border border-sky-300 font-pixel text-[8px] text-white shrink-0 active:scale-95"
+              >
+                Read All (+{totalBooksSp})
+              </button>
+            )}
+          </div>
+
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            {RARITY_ORDER.map((r) => {
+              const b = SKILL_BOOK_META[r];
+              const rm = RARITY_META[r];
+              const qty = Math.max(0, bookCounts[r] ?? 0);
+              return (
+                <button
+                  key={r}
+                  onClick={() => handleReadBook(r)}
+                  disabled={qty <= 0}
+                  className={`rounded-lg border p-1.5 text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
+                    qty > 0
+                      ? 'bg-[#171e35] hover:brightness-110 active:scale-95 cursor-pointer'
+                      : 'bg-[#0b0e18] border-[#252b40] opacity-55 cursor-default'
+                  }`}
+                  style={{ borderColor: qty > 0 ? rm.color : '#252b40' }}
+                >
+                  <span className="font-pixel text-[8px] truncate max-w-full" style={{ color: rm.color }}>
+                    {b.shortName}
+                  </span>
+                  <span className="text-[9px] font-bold text-sky-200 tabular-nums">+{b.sp} SP</span>
+                  <span className="text-[8px] text-slate-400 tabular-nums">x{qty}</span>
+                </button>
+              );
+            })}
+          </div>
+          {totalBooksOwned === 0 && (
+            <div className="text-[9px] text-slate-400 text-center">
+              Find Skill Books from Mini-Bosses / Bosses or buy in the Shop (Books tab).
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Equipped 5-Slot Combat Loadout Strip */}
       <div className="bg-[#101424] border border-[#4a3e23] rounded-xl p-2.5 space-y-2">
@@ -497,7 +605,7 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
                         <button
                           onClick={() => handleUpgrade(sk)}
                           disabled={!upgradeable}
-                          className={`h-9 rounded-lg font-pixel text-[9px] flex items-center justify-center gap-1 border active:scale-95 transition-transform ${
+                          className={`h-9 rounded-lg font-pixel text-[8px] flex items-center justify-center gap-1 border active:scale-95 transition-transform ${
                             upgradeable
                               ? unlocked
                                 ? 'bg-gradient-to-b from-sky-600 to-sky-800 border-sky-300 text-white'
@@ -505,8 +613,12 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
                               : 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
                           }`}
                         >
-                          <Sparkles size={11} />
-                          {rank >= sk.maxRank ? 'MAX' : unlocked ? '+Rank' : 'Unlock'}
+                          <Sparkles size={10} />
+                          {isMax
+                            ? 'MAX'
+                            : unlocked
+                            ? `R${rank + 1} · ${getSkillUpgradeCost(rank)} SP`
+                            : `Unlock · ${getSkillUpgradeCost(0)} SP`}
                         </button>
 
                         <button

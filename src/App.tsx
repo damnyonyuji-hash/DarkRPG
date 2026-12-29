@@ -9,6 +9,7 @@ import {
   DIFFICULTY_META,
   HERO_CLASSES,
   RARITY_META,
+  SKILL_BOOK_META,
   TOWNS,
   getEquippedSkills,
   getLocation,
@@ -68,6 +69,7 @@ function makeInitialHud(save: CharacterSave): HudSnapshot {
     stageLootDiamonds: 0,
     stageLootItems: [],
     stageLootGems: [],
+    stageLootBooks: [],
     stageXpEarned: 0,
     stageKills: 0,
     stageDefective: 0,
@@ -504,8 +506,19 @@ export default function App() {
               </div>
             </div>
 
-            {(stageSummary.stageLootItems.length > 0 || stageSummary.stageLootGems.length > 0) && (
+            {(stageSummary.stageLootItems.length > 0 ||
+              stageSummary.stageLootGems.length > 0 ||
+              (stageSummary.stageLootBooks?.length ?? 0) > 0) && (
               <div className="text-left max-h-28 overflow-y-auto rpg-scroll bg-[#0e111d] border border-[#2c334b] rounded p-2 space-y-1">
+                {stageSummary.stageLootBooks?.map((br, idx) => (
+                  <div
+                    key={`${br}_${idx}`}
+                    className="text-[11px] font-semibold truncate"
+                    style={{ color: RARITY_META[br].color }}
+                  >
+                    📖 {SKILL_BOOK_META[br].name} (+{SKILL_BOOK_META[br].sp} SP)
+                  </div>
+                ))}
                 {stageSummary.stageLootItems.map((it) => (
                   <div
                     key={it.id}

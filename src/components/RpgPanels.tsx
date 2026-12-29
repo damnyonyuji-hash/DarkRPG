@@ -29,6 +29,7 @@ import {
   LOCATIONS,
   RARITY_META,
   RARITY_ORDER,
+  SKILL_BOOK_META,
   SLOT_LABELS,
   STORY_QUESTS,
   TOWNS,
@@ -76,6 +77,7 @@ import {
   GemType,
   HeroClass,
   OverlayPanel,
+  Rarity,
   StoryQuestDef,
   TownId,
   TownStationId,
@@ -112,7 +114,7 @@ export function RpgPanels({
   const [smithTab, setSmithTab] = useState<'enhance' | 'reforge' | 'craft' | 'salvage'>('enhance');
   const [craftSlot, setCraftSlot] = useState<EquipSlot>('weapon');
   const [confirmSalvageId, setConfirmSalvageId] = useState<string | null>(null);
-  const [shopTab, setShopTab] = useState<'all' | 'gear' | 'elixirs' | 'supplies' | 'crates'>('all');
+  const [shopTab, setShopTab] = useState<'all' | 'gear' | 'elixirs' | 'books' | 'supplies' | 'crates'>('all');
   const [lastShopPull, setLastShopPull] = useState<{ kind: 'item'; itemId: string } | { kind: 'gem'; gem: Gem } | null>(null);
   const [socketModalGem, setSocketModalGem] = useState<{ itemId: string; socketIdx: number } | null>(null);
 
@@ -549,6 +551,55 @@ export function RpgPanels({
     });
     sfx.playSpell();
     flashToast(`${label} active for next stage!`, color);
+  };
+
+  const buySkillBook = (rarity: Rarity) => {
+    const b = SKILL_BOOK_META[rarity];
+    const affordable = b.currency === 'gold' ? save.gold >= b.shopCost : save.diamonds >= b.shopCost;
+    if (!affordable) {
+      return flashToast(`Need ${b.shopCost}${b.currency === 'gold' ? 'g' : '◆'}`, '#fb7185');
+    }
+    onUpdateSave((p) => {
+      if (b.currency === 'gold' && p.gold < b.shopCost) return p;
+      if (b.currency === 'diamonds' && p.diamonds < b.shopCost) return p;
+      return {
+        ...p,
+        gold: b.currency === 'gold' ? p.gold - b.shopCost : p.gold,
+        diamonds: b.currency === 'diamonds' ? p.diamonds - b.shopCost : p.diamonds,
+        skillBooks: {
+          ...(p.skillBooks ?? {}),
+          [rarity]: (p.skillBooks?.[rarity] ?? 0) + 1,
+        },
+      };
+    });
+    if (rarity === 'legendary' || rarity === 'unique' || rarity === 'epic') sfx.playLevelUp();
+    else sfx.playLoot();
+    flashToast(`Bought ${b.name} (+${b.sp} SP)! Read in Skill Tree.`, RARITY_META[rarity].color);
+  };
+
+  const buyMysteryBook = () => {
+    const cost = 300;
+    if (save.gold < cost) return flashToast(`Need ${cost}g`, '#fb7185');
+    const r = rollWeightedRarity({
+      common: 58,
+      uncommon: 29,
+      rare: 9.5,
+      epic: 2.8,
+      legendary: 0.6,
+      unique: 0.1,
+    });
+    const b = SKILL_BOOK_META[r];
+    onUpdateSave((p) => {
+      if (p.gold < cost) return p;
+      return {
+        ...p,
+        gold: p.gold - cost,
+        skillBooks: { ...(p.skillBooks ?? {}), [r]: (p.skillBooks?.[r] ?? 0) + 1 },
+      };
+    });
+    if (r === 'legendary' || r === 'unique' || r === 'epic') sfx.playLevelUp();
+    else sfx.playLoot();
+    flashToast(`Pulled ${b.name} (+${b.sp} SP)!`, RARITY_META[r].color);
   };
 
   const buyShop = (
@@ -2011,6 +2062,7 @@ export function RpgPanels({
 
             const showGear = shopTab === 'all' || shopTab === 'gear';
             const showElixirs = shopTab === 'all' || shopTab === 'elixirs';
+            const showBooks = shopTab === 'all' || shopTab === 'books';
             const showSupplies = shopTab === 'all' || shopTab === 'supplies';
             const showCrates = shopTab === 'all' || shopTab === 'crates';
             const lastItemEntry =
@@ -2022,18 +2074,19 @@ export function RpgPanels({
               <div className="space-y-3">
                 {/* Category Tabs + Bag Counter */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="grid grid-cols-5 gap-1 bg-[#0d101b] p-1 rounded-lg border border-[#2d334c] flex-1">
+                  <div className="grid grid-cols-6 gap-1 bg-[#0d101b] p-1 rounded-lg border border-[#2d334c] flex-1">
                     {([
                       { id: 'all' as const, label: 'All' },
                       { id: 'gear' as const, label: 'Gear' },
                       { id: 'elixirs' as const, label: activeBuffCount > 0 ? `Buff(${activeBuffCount})` : 'Buffs' },
+                      { id: 'books' as const, label: 'Books' },
                       { id: 'supplies' as const, label: 'Items' },
                       { id: 'crates' as const, label: 'Crates' },
                     ]).map((tab) => (
                       <button
                         key={tab.id}
                         onClick={() => setShopTab(tab.id)}
-                        className={`h-8 rounded font-pixel text-[8px] sm:text-[9px] truncate px-1 ${
+                        className={`h-8 rounded font-pixel text-[8px] sm:text-[9px] truncate px-0.5 ${
                           shopTab === tab.id ? 'bg-amber-600 text-white' : 'text-slate-400'
                         }`}
                       >
@@ -2255,6 +2308,102 @@ export function RpgPanels({
                                 {ex.active ? 'ACTIVE' : `${ex.cost}g`}
                               </span>
                             </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                {/* Tiered Skill Books Section */}
+                {showBooks && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between gap-2 px-0.5">
+                      <div>
+                        <div className="font-pixel text-[10px] text-sky-300">
+                          Skill Books (Read in Skill Tree)
+                        </div>
+                        <div className="text-[9px] text-slate-400">
+                          Skill upgrades cost 5 / 15 / 25 / 50 SP & unlock massive new effects
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      onClick={buyMysteryBook}
+                      className={`w-full flex flex-col gap-1.5 p-3 rounded-xl border-2 text-left transition-all ${
+                        save.gold >= 300
+                          ? 'bg-gradient-to-r from-[#131a30] to-[#1e1633] border-sky-400/70 hover:brightness-110 active:scale-[0.99]'
+                          : 'bg-[#0c0f19] border-[#252b40] opacity-70'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <div className="font-pixel text-[11px] text-sky-200">Mystery Skill Tome</div>
+                          <div className="text-[10px] text-slate-300">Random Skill Book (Common → Mythic)</div>
+                        </div>
+                        <span className="font-pixel text-[10px] px-2.5 py-1.5 rounded-lg border bg-amber-950/50 border-amber-400/70 text-amber-200 tabular-nums">
+                          300g
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap gap-1 pt-1 border-t border-[#26304c]">
+                        {[
+                          { label: 'C', pct: '58%', color: RARITY_META.common.color },
+                          { label: 'U', pct: '29%', color: RARITY_META.uncommon.color },
+                          { label: 'R', pct: '9.5%', color: RARITY_META.rare.color },
+                          { label: 'E', pct: '2.8%', color: RARITY_META.epic.color },
+                          { label: 'L', pct: '0.6%', color: RARITY_META.legendary.color },
+                          { label: 'M', pct: '0.1%', color: RARITY_META.unique.color },
+                        ].map((o) => (
+                          <span
+                            key={o.label}
+                            className="text-[9px] font-semibold tabular-nums px-1.5 py-0.5 rounded bg-[#0a0d16] border border-[#28304a]"
+                            style={{ color: o.color }}
+                          >
+                            {o.label} {o.pct}
+                          </span>
+                        ))}
+                      </div>
+                    </button>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {RARITY_ORDER.map((r) => {
+                        const b = SKILL_BOOK_META[r];
+                        const rm = RARITY_META[r];
+                        const owned = Math.max(0, save.skillBooks?.[r] ?? 0);
+                        const affordable =
+                          b.currency === 'gold' ? save.gold >= b.shopCost : save.diamonds >= b.shopCost;
+                        return (
+                          <button
+                            key={r}
+                            onClick={() => buySkillBook(r)}
+                            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 text-left transition-all ${
+                              affordable
+                                ? 'bg-[#121626] hover:brightness-110 active:scale-[0.98]'
+                                : 'bg-[#0c0f19] opacity-70'
+                            }`}
+                            style={{ borderColor: rm.border }}
+                          >
+                            <div className="min-w-0">
+                              <div className="font-pixel text-[10px] truncate" style={{ color: rm.color }}>
+                                {b.name}
+                              </div>
+                              <div className="text-[10px] text-sky-200 font-semibold tabular-nums">
+                                +{b.sp} Skill Points · <span className="text-slate-400 font-normal">Owned: {owned}</span>
+                              </div>
+                              <div className="text-[9px] text-slate-400">{b.dropNote}</div>
+                            </div>
+                            <span
+                              className={`font-pixel text-[10px] px-2.5 py-1.5 rounded-lg border shrink-0 tabular-nums ${
+                                affordable
+                                  ? b.currency === 'gold'
+                                    ? 'bg-amber-950/50 border-amber-400/70 text-amber-200'
+                                    : 'bg-sky-950/50 border-sky-400/70 text-sky-200'
+                                  : 'bg-[#18131d] border-rose-500/40 text-rose-300'
+                              }`}
+                            >
+                              {b.shopCost}{b.currency === 'gold' ? 'g' : '◆'}
+                            </span>
                           </button>
                         );
                       })}

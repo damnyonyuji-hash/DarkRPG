@@ -4,6 +4,7 @@ import {
   CLASS_META,
   DIFFICULTY_META,
   RARITY_META,
+  SKILL_BOOK_META,
   SKILL_FUSIONS,
   getActiveAdvancedClass,
   getEquippedSkills,
@@ -14,6 +15,7 @@ import {
   getTownClaimableQuestCount,
   isTownUnlocked,
   resolveSkillFusion,
+  rollSkillBookDrop,
 } from './constants';
 import { computeHeroStats, generateGem, generateItem, nextUid } from './loot';
 import { EnemyArchetype, getEnemySprite, getHeroSprite } from './sprites';
@@ -206,7 +208,7 @@ interface PortalEntity {
 
 interface LootDrop {
   id: string;
-  kind: 'gold' | 'diamond' | 'item' | 'gem' | 'orb_hp' | 'orb_mp';
+  kind: 'gold' | 'diamond' | 'item' | 'gem' | 'book' | 'orb_hp' | 'orb_mp';
   x: number;
   y: number;
   vx: number;
@@ -214,6 +216,7 @@ interface LootDrop {
   amount: number;
   item?: EquipmentItem;
   gem?: Gem;
+  bookRarity?: Rarity;
   color: string;
   life: number;
   grounded: boolean;
@@ -421,6 +424,7 @@ export class DarkriseEngine {
   private stageLootDiamonds = 0;
   private stageLootItems: EquipmentItem[] = [];
   private stageLootGems: Gem[] = [];
+  private stageLootBooks: Rarity[] = [];
   private stageXpEarned = 0;
   private stageKills = 0;
   private stageDefective = 0;
@@ -691,6 +695,7 @@ export class DarkriseEngine {
     this.stageLootDiamonds = 0;
     this.stageLootItems = [];
     this.stageLootGems = [];
+    this.stageLootBooks = [];
     this.stageXpEarned = 0;
     this.stageKills = 0;
     this.stageDefective = 0;
@@ -1456,10 +1461,10 @@ export class DarkriseEngine {
         break;
       }
       case 'aether_shield': {
-        this.hero.shield = Math.round(this.stats.maxHp * Math.min(0.75, 0.42 * rMult));
-        this.hero.shieldTimer = 6.5;
-        this.hero.powerBuffTimer = 6.5;
-        this.rings.push({ x: hx, y: hy, r: 8, maxR: 62, color: '#c084fc', life: 0.42, maxLife: 0.42 });
+        this.hero.shield = Math.round(this.stats.maxHp * Math.min(0.95, 0.42 * rMult));
+        this.hero.shieldTimer = 6.0 + rank * 1.4;
+        this.hero.powerBuffTimer = Math.max(this.hero.powerBuffTimer, 6.0 + rank * 1.0);
+        this.rings.push({ x: hx, y: hy, r: 8, maxR: 62 + rank * 8, color: '#c084fc', life: 0.42, maxLife: 0.42 });
         this.spawnText(hx, hy - 28, 'AETHER SHIELD', '#e9d5ff', 10, false);
         sfx.playLevelUp();
         break;
@@ -2062,8 +2067,9 @@ export class DarkriseEngine {
       }
       case 'raise_skeletons': {
         sfx.playSpell();
-        const spawnCount = rank >= 4 ? 3 : 2;
-        const maxSkels = rank >= 3 ? 6 : 4;
+        const spawnCount = rank >= 5 ? 5 : rank >= 3 ? 4 : rank >= 2 ? 3 : 2;
+        const maxSkels = rank >= 5 ? 12 : rank >= 4 ? 10 : rank >= 3 ? 8 : rank >= 2 ? 6 : 4;
+        const speedBonus = rank >= 5 ? 1.45 : rank >= 4 ? 1.25 : 1.0;
         for (let i = 0; i < spawnCount; i++) {
           const existing = this.summons.filter((s) => s.kind === 'skeleton_warrior' || s.kind === 'skeleton_archer');
           if (existing.length >= maxSkels) {
@@ -2071,7 +2077,7 @@ export class DarkriseEngine {
             if (oldestIdx >= 0) this.summons.splice(oldestIdx, 1);
           }
           const isArcher = i % 2 === 1;
-          const sx = Math.max(36, Math.min(WORLD_WIDTH - 36, hx + f * (28 + i * 26)));
+          const sx = Math.max(36, Math.min(WORLD_WIDTH - 36, hx + f * (28 + i * 24)));
           this.summons.push({
             id: nextUid('sum'),
             kind: isArcher ? 'skeleton_archer' : 'skeleton_warrior',
@@ -2082,60 +2088,82 @@ export class DarkriseEngine {
             w: 22,
             h: 28,
             facing: f,
-            atk: Math.round(this.stats.atk * (isArcher ? 0.68 : 0.82) * rMult),
-            speed: isArcher ? 128 : 168,
-            attackRange: isArcher ? 235 : 42,
+            atk: Math.round(this.stats.atk * (isArcher ? 0.68 : 0.85) * rMult),
+            speed: Math.round((isArcher ? 128 : 168) * speedBonus),
+            attackRange: isArcher ? 245 : 46,
             ranged: isArcher,
-            attackCd: 0.3,
+            attackCd: 0.28,
             attackAnim: 0,
-            life: 16 + rank * 2,
-            maxLife: 16 + rank * 2,
+            life: 16 + rank * 3.5,
+            maxLife: 16 + rank * 3.5,
             runCycle: Math.random() * 6,
-            color: '#14b8a6',
-            glow: '#5eead4',
+            color: rank >= 4 ? '#a855f7' : '#14b8a6',
+            glow: rank >= 4 ? '#e9d5ff' : '#5eead4',
           });
-          this.rings.push({ x: sx, y: GROUND_Y - 10, r: 4, maxR: 32, color: '#2dd4bf', life: 0.32, maxLife: 0.32 });
+          this.rings.push({ x: sx, y: GROUND_Y - 10, r: 4, maxR: 34, color: rank >= 4 ? '#c084fc' : '#2dd4bf', life: 0.32, maxLife: 0.32 });
           for (let p = 0; p < 8; p++) {
             this.particles.push({
               x: sx + (Math.random() - 0.5) * 18, y: GROUND_Y - 4,
               vx: (Math.random() - 0.5) * 60, vy: -50 - Math.random() * 90,
-              size: 3.5, color: '#5eead4', life: 0.45, maxLife: 0.45, gravity: 80,
+              size: 3.5, color: rank >= 4 ? '#d8b4fe' : '#5eead4', life: 0.45, maxLife: 0.45, gravity: 80,
             });
           }
         }
-        this.spawnText(hx, hy - 34, `RAISED +${spawnCount}`, '#5eead4', 10, false);
+        // Rank 5 bonus: raises a bonus Bone Golem alongside your skeleton legion!
+        if (rank >= 5) {
+          const oldIdx = this.summons.findIndex((s) => s.kind === 'bone_golem');
+          if (oldIdx >= 0) this.summons.splice(oldIdx, 1);
+          const gx = Math.max(46, Math.min(WORLD_WIDTH - 46, hx + f * 60));
+          this.summons.push({
+            id: nextUid('sum'), kind: 'bone_golem', x: gx, y: GROUND_Y, vx: 0, vy: -170,
+            w: 44, h: 54, facing: f, atk: Math.round(this.stats.atk * 1.9 * rMult),
+            speed: 132, attackRange: 68, ranged: false, attackCd: 0.3, attackAnim: 0,
+            life: 24, maxLife: 24, runCycle: 0, color: '#9333ea', glow: '#f3e8ff',
+          });
+        }
+        this.spawnText(hx, hy - 34, rank >= 5 ? `LEGION +${spawnCount} & GOLEM!` : `RAISED +${spawnCount}`, '#5eead4', 10, rank >= 4);
         break;
       }
       case 'summon_golem': {
         sfx.playExplosion();
-        this.shakeMag = Math.max(this.shakeMag, 8);
-        const oldIdx = this.summons.findIndex((s) => s.kind === 'bone_golem');
-        if (oldIdx >= 0) this.summons.splice(oldIdx, 1);
-        const gx = Math.max(46, Math.min(WORLD_WIDTH - 46, hx + f * 52));
-        this.summons.push({
-          id: nextUid('sum'),
-          kind: 'bone_golem',
-          x: gx,
-          y: GROUND_Y,
-          vx: 0,
-          vy: -170,
-          w: 40,
-          h: 50,
-          facing: f,
-          atk: Math.round(this.stats.atk * 1.95 * rMult),
-          speed: 112,
-          attackRange: 64,
-          ranged: false,
-          attackCd: 0.4,
-          attackAnim: 0,
-          life: 20 + rank * 2.5,
-          maxLife: 20 + rank * 2.5,
-          runCycle: 0,
-          color: '#0d9488',
-          glow: '#99f6e4',
-        });
-        this.rings.push({ x: gx, y: GROUND_Y - 10, r: 8, maxR: 72, color: '#2dd4bf', life: 0.48, maxLife: 0.48 });
-        this.spawnText(gx, GROUND_Y - 58, 'BONE GOLEM!', '#99f6e4', 11, true);
+        this.shakeMag = Math.max(this.shakeMag, 9);
+        const golemCount = rank >= 3 ? 2 : 1;
+        while (this.summons.filter((s) => s.kind === 'bone_golem').length > 0) {
+          const oldIdx = this.summons.findIndex((s) => s.kind === 'bone_golem');
+          if (oldIdx >= 0) this.summons.splice(oldIdx, 1);
+          else break;
+        }
+        for (let g = 0; g < golemCount; g++) {
+          const gx = Math.max(46, Math.min(WORLD_WIDTH - 46, hx + f * (48 + g * 46)));
+          this.summons.push({
+            id: nextUid('sum'),
+            kind: 'bone_golem',
+            x: gx,
+            y: GROUND_Y,
+            vx: 0,
+            vy: -170,
+            w: rank >= 5 ? 48 : 40,
+            h: rank >= 5 ? 58 : 50,
+            facing: f,
+            atk: Math.round(this.stats.atk * 1.95 * rMult),
+            speed: 112 + rank * 8,
+            attackRange: 64 + rank * 4,
+            ranged: false,
+            attackCd: 0.35,
+            attackAnim: 0,
+            life: 22 + rank * 4,
+            maxLife: 22 + rank * 4,
+            runCycle: 0,
+            color: rank >= 5 ? '#7c3aed' : '#0d9488',
+            glow: rank >= 5 ? '#fde047' : '#99f6e4',
+          });
+          this.rings.push({ x: gx, y: GROUND_Y - 10, r: 8, maxR: 84, color: '#2dd4bf', life: 0.48, maxLife: 0.48 });
+        }
+        if (rank >= 4) {
+          this.hero.shield = Math.max(this.hero.shield, Math.round(this.stats.maxHp * 0.35));
+          this.hero.shieldTimer = Math.max(this.hero.shieldTimer, 8.0);
+        }
+        this.spawnText(hx + f * 48, GROUND_Y - 58, golemCount > 1 ? 'TWIN GOLEMS!' : 'BONE GOLEM!', '#99f6e4', 11, true);
         break;
       }
 
@@ -2383,29 +2411,39 @@ export class DarkriseEngine {
       }
       case 'wolf_spirit': {
         sfx.playSpell();
-        const maxWolves = rank >= 3 ? 2 : 1;
+        const maxWolves = rank >= 3 ? 3 : rank >= 2 ? 2 : 1;
         while (this.summons.filter((s) => s.kind === 'spirit_wolf').length >= maxWolves) {
           const idx = this.summons.findIndex((s) => s.kind === 'spirit_wolf');
           if (idx >= 0) this.summons.splice(idx, 1);
           else break;
         }
-        const wx = Math.max(36, Math.min(WORLD_WIDTH - 36, hx + f * 38));
-        this.summons.push({
-          id: nextUid('sum'), kind: 'spirit_wolf', x: wx, y: GROUND_Y, vx: f * 90, vy: -140,
-          w: 30, h: 20, facing: f, atk: Math.round(this.stats.atk * 1.18 * rMult),
-          speed: 220, attackRange: 44, ranged: false, attackCd: 0.2, attackAnim: 0,
-          life: 18 + rank * 2, maxLife: 18 + rank * 2, runCycle: 0, color: '#10b981', glow: '#a7f3d0',
-        });
-        this.rings.push({ x: wx, y: GROUND_Y - 8, r: 6, maxR: 44, color: '#4ade80', life: 0.36, maxLife: 0.36 });
-        this.spawnText(wx, GROUND_Y - 38, 'SPIRIT WOLF', '#86efac', 10, false);
+        const spawnQty = rank >= 4 ? 2 : 1;
+        for (let wi = 0; wi < spawnQty; wi++) {
+          const wx = Math.max(36, Math.min(WORLD_WIDTH - 36, hx + f * (34 + wi * 24)));
+          this.summons.push({
+            id: nextUid('sum'), kind: 'spirit_wolf', x: wx, y: GROUND_Y, vx: f * 90, vy: -140,
+            w: 30, h: 20, facing: f, atk: Math.round(this.stats.atk * 1.2 * rMult),
+            speed: rank >= 4 ? 275 : 220, attackRange: 48, ranged: false, attackCd: 0.18, attackAnim: 0,
+            life: 18 + rank * 3, maxLife: 18 + rank * 3, runCycle: 0,
+            color: rank >= 4 ? '#34d399' : '#10b981', glow: rank >= 4 ? '#fde047' : '#a7f3d0',
+          });
+          this.rings.push({ x: wx, y: GROUND_Y - 8, r: 6, maxR: 48, color: '#4ade80', life: 0.36, maxLife: 0.36 });
+        }
+        if (rank >= 4) {
+          const wolfHeal = Math.round(this.stats.maxHp * 0.16);
+          this.hero.hp = Math.min(this.stats.maxHp, this.hero.hp + wolfHeal);
+          this.spawnText(hx, hy - 44, `PACK HEAL +${wolfHeal}`, '#86efac', 10, false);
+        } else {
+          this.spawnText(hx + f * 36, GROUND_Y - 38, 'SPIRIT WOLF', '#86efac', 10, false);
+        }
         break;
       }
       case 'nature_bloom': {
-        const heal = Math.round(this.stats.maxHp * Math.min(0.55, 0.28 * rMult));
+        const heal = Math.round(this.stats.maxHp * Math.min(0.75, 0.28 * rMult));
         this.hero.hp = Math.min(this.stats.maxHp, this.hero.hp + heal);
-        this.hero.shield = Math.round(this.stats.maxHp * 0.28 * rMult);
-        this.hero.shieldTimer = 6.0;
-        this.rings.push({ x: hx, y: hy, r: 6, maxR: 84, color: '#4ade80', life: 0.42, maxLife: 0.42 });
+        this.hero.shield = Math.round(this.stats.maxHp * Math.min(0.9, 0.28 * rMult));
+        this.hero.shieldTimer = 6.0 + rank * 1.2;
+        this.rings.push({ x: hx, y: hy, r: 6, maxR: 84 + rank * 10, color: '#4ade80', life: 0.42, maxLife: 0.42 });
         this.spawnText(hx, hy - 30, `BLOOM +${heal}`, '#86efac', 10, false);
         sfx.playLevelUp();
         break;
@@ -3693,6 +3731,80 @@ export class DarkriseEngine {
       }
     }
 
+    // === TRANSFORMATIVE RANK MILESTONE EFFECTS (R2 / R3 / R4 / R5!) ===
+    if (rank >= 2 && skill.manaCost > 0) {
+      // R2: Echo Strike / Bonus Heal & Shield
+      if (skill.branch === 'utility') {
+        const bonusHeal = Math.round(this.stats.maxHp * 0.12);
+        this.hero.hp = Math.min(this.stats.maxHp, this.hero.hp + bonusHeal);
+        this.hero.shield = Math.max(this.hero.shield, Math.round(this.stats.maxHp * 0.22));
+        this.hero.shieldTimer = Math.max(this.hero.shieldTimer, 5.5);
+      } else {
+        const echoCount = rank >= 5 ? 2 : 1;
+        for (let ei = 0; ei < echoCount; ei++) {
+          const { dmg: eDmg, isCrit: eCrit } = this.rollHeroDamage(0.85 * (rank >= 5 ? 1.35 : 1), 10);
+          this.projectiles.push({
+            id: nextUid('p'), owner: 'hero', x: hx + f * 12, y: hy + (ei - (echoCount - 1) / 2) * 14,
+            vx: f * 490, vy: 0, radius: 6, damage: eDmg,
+            color: skill.accent, glow: skill.glow, shape: 'orb',
+            pierce: 3, hitIds: new Set(), life: 1.0, gravity: 0, isCrit: eCrit, trailColor: skill.glow,
+          });
+        }
+      }
+    }
+    if (rank >= 3 && skill.manaCost > 0) {
+      // R3: Aegis Shield Surge + Shockwave Nova around hero
+      const shdPct = rank >= 5 ? 0.35 : rank >= 4 ? 0.26 : 0.18;
+      this.hero.shield = Math.max(this.hero.shield, Math.round(this.stats.maxHp * shdPct));
+      this.hero.shieldTimer = Math.max(this.hero.shieldTimer, 4.5 + rank * 0.8);
+      const novaRadius = rank >= 5 ? 165 : 120;
+      const novaMult = rank >= 5 ? 2.1 : 1.25;
+      this.rings.push({ x: hx, y: hy, r: 8, maxR: novaRadius, color: skill.accent, life: 0.38, maxLife: 0.38 });
+      if (rank >= 5) {
+        this.rings.push({ x: hx, y: hy, r: 16, maxR: novaRadius + 40, color: '#fde047', life: 0.48, maxLife: 0.48 });
+      }
+      for (const en of this.enemies) {
+        if (Math.hypot(en.x - hx, en.y - this.hero.y) <= novaRadius) {
+          const { dmg: nDmg, isCrit: nCrit } = this.rollHeroDamage(novaMult, 8);
+          this.damageEnemy(en, nDmg, nCrit, (en.x >= hx ? 1 : -1) * 95, -90, skill.glow);
+        }
+      }
+    }
+    if (rank >= 4 && skill.manaCost > 0) {
+      // R4+: Summon Spirit Guardian Ally (2 allies at R5!)
+      const allyCount = rank >= 5 ? 2 : 1;
+      for (let ai = 0; ai < allyCount; ai++) {
+        if (this.summons.length >= 14) break;
+        const ax = Math.max(36, Math.min(WORLD_WIDTH - 36, hx - f * (24 + ai * 22)));
+        this.summons.push({
+          id: nextUid('sum'),
+          kind: ai % 2 === 0 ? 'spirit_wolf' : 'skeleton_archer',
+          x: ax,
+          y: GROUND_Y,
+          vx: f * 60,
+          vy: -110,
+          w: 24,
+          h: 22,
+          facing: f,
+          atk: Math.round(this.stats.atk * (rank >= 5 ? 1.35 : 0.95)),
+          speed: 235,
+          attackRange: ai % 2 === 0 ? 48 : 225,
+          ranged: ai % 2 === 1,
+          attackCd: 0.25,
+          attackAnim: 0,
+          life: rank >= 5 ? 14 : 10,
+          maxLife: rank >= 5 ? 14 : 10,
+          runCycle: 0,
+          color: skill.accent,
+          glow: skill.glow,
+        });
+      }
+      if (rank >= 5) {
+        this.hero.powerBuffTimer = Math.max(this.hero.powerBuffTimer, 6.0);
+        this.spawnText(hx, hy - 58, 'MASTER R5!', '#fde047', 12, true);
+      }
+    }
+
     // Universal Skill Combo / Fusion: ANY two distinct active skills (manaCost > 0) can fuse!
     if (skill.manaCost > 0 && this.fusionCooldown <= 0 && !this.fusionReady) {
       if (
@@ -4852,6 +4964,53 @@ export class DarkriseEngine {
       }
     }
 
+    // Tiered Skill Book drop! (Steep rarity curve — primary source of Skill Points!)
+    const bookSource = isMajorBoss
+      ? 'major_boss'
+      : en.isBoss
+      ? 'boss'
+      : en.isMiniBoss
+      ? 'mini_boss'
+      : en.defective
+      ? 'defective'
+      : 'normal';
+    const bookRarity = rollSkillBookDrop(this.difficulty, bookSource);
+    if (bookRarity) {
+      this.lootDrops.push({
+        id: nextUid('l'),
+        kind: 'book',
+        x: en.x,
+        y: en.y - en.h * 0.5,
+        vx: (Math.random() - 0.5) * 190,
+        vy: -255 - Math.random() * 90,
+        amount: 1,
+        bookRarity,
+        color: RARITY_COLOR[bookRarity],
+        life: 32,
+        grounded: false,
+      });
+      if (bookRarity === 'rare' || bookRarity === 'epic' || bookRarity === 'legendary' || bookRarity === 'unique') {
+        this.spawnText(
+          en.x,
+          en.y - en.h - 38,
+          `${RARITY_META[bookRarity].label.toUpperCase()} BOOK!`,
+          RARITY_COLOR[bookRarity],
+          bookRarity === 'unique' || bookRarity === 'legendary' ? 14 : 11,
+          true
+        );
+        this.rings.push({
+          x: en.x,
+          y: en.y - en.h * 0.4,
+          r: 8,
+          maxR: 92,
+          color: RARITY_COLOR[bookRarity],
+          life: 0.65,
+          maxLife: 0.65,
+        });
+        sfx.playLevelUp();
+      }
+    }
+
     // Big death burst
     for (let i = 0; i < (en.isBoss ? 28 : 14); i++) {
       this.particles.push({
@@ -4873,13 +5032,11 @@ export class DarkriseEngine {
     while (this.save.xp >= this.save.xpToNext) {
       this.save.xp -= this.save.xpToNext;
       this.save.level += 1;
-      this.save.skillPoints = (this.save.skillPoints || 0) + 1;
       this.save.xpToNext = Math.round(120 * Math.pow(this.save.level, 1.38));
       this.stats = computeHeroStats(this.save);
       this.hero.hp = this.stats.maxHp;
       this.hero.mp = this.stats.maxMp;
       this.spawnText(this.hero.x, this.hero.y - 44, `LEVEL ${this.save.level}!`, '#fde047', 15, true);
-      this.spawnText(this.hero.x, this.hero.y - 60, `+1 SP`, '#38bdf8', 11, true);
       this.rings.push({ x: this.hero.x, y: this.hero.y - 16, r: 10, maxR: 90, color: '#fde047', life: 0.55, maxLife: 0.55 });
       sfx.playLevelUp();
     }
@@ -4957,6 +5114,26 @@ export class DarkriseEngine {
       if (!silent) {
         this.spawnText(this.hero.x, this.hero.y - 40, `+GEM`, '#c084fc', 10, false);
         sfx.playLoot();
+      }
+    } else if (l.kind === 'book' && l.bookRarity) {
+      const r = l.bookRarity;
+      this.save.skillBooks = {
+        ...(this.save.skillBooks ?? {}),
+        [r]: (this.save.skillBooks?.[r] ?? 0) + 1,
+      };
+      this.stageLootBooks.push(r);
+      if (!silent) {
+        const meta = SKILL_BOOK_META[r];
+        this.spawnText(
+          this.hero.x,
+          this.hero.y - 46,
+          `+${meta.shortName} (+${meta.sp} SP)`,
+          RARITY_COLOR[r],
+          r === 'unique' || r === 'legendary' ? 12 : 10,
+          r === 'unique' || r === 'legendary' || r === 'epic'
+        );
+        if (r === 'legendary' || r === 'unique' || r === 'epic') sfx.playLevelUp();
+        else sfx.playLoot();
       }
     } else if (l.kind === 'item' && l.item) {
       if (this.save.inventory.length < 48) {
@@ -6136,6 +6313,7 @@ export class DarkriseEngine {
       stageLootDiamonds: this.stageLootDiamonds,
       stageLootItems: this.stageLootItems,
       stageLootGems: this.stageLootGems,
+      stageLootBooks: [...this.stageLootBooks],
       stageXpEarned: this.stageXpEarned,
       stageKills: this.stageKills,
       stageDefective: this.stageDefective,
@@ -6622,6 +6800,18 @@ export class DarkriseEngine {
         ctx.fillRect(lx - 6, ly - 8, 12, 10);
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(lx - 2, ly - 5, 4, 4);
+      } else if (l.kind === 'book' && l.bookRarity) {
+        // Glowing pixel Skill Book with vertical rarity beam
+        ctx.fillStyle = l.color;
+        ctx.globalAlpha = 0.28;
+        ctx.fillRect(lx - 4, ly - 58, 8, 58);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = l.color;
+        ctx.fillRect(lx - 6, ly - 10, 12, 12);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(lx - 4, ly - 8, 8, 8);
+        ctx.fillStyle = l.color;
+        ctx.fillRect(lx - 1, ly - 9, 2, 10);
       } else if (l.kind === 'gem') {
         ctx.fillStyle = '#c084fc';
         ctx.beginPath();

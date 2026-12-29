@@ -408,6 +408,7 @@ export interface CharacterSave {
   shopRefreshSeed?: number;
   shopBoughtKeys?: string[];
   shopStockTier?: number;
+  skillBooks?: Partial<Record<Rarity, number>>;
 }
 
 export interface TownBuildingDef {
@@ -497,6 +498,7 @@ export interface HudSnapshot {
   stageLootDiamonds: number;
   stageLootItems: EquipmentItem[];
   stageLootGems: Gem[];
+  stageLootBooks?: Rarity[];
   stageXpEarned: number;
   stageKills: number;
   stageDefective: number;

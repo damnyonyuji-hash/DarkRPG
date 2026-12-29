@@ -100,6 +100,16 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
       ? Math.max(1, Math.floor(existing.shopStockTier))
       : 1;
 
+  const rawBooks = existing.skillBooks && typeof existing.skillBooks === 'object' ? existing.skillBooks : {};
+  const skillBooks: Record<string, number> = {
+    common: Math.max(0, Math.floor(Number(rawBooks.common) || 0)),
+    uncommon: Math.max(0, Math.floor(Number(rawBooks.uncommon) || 0)),
+    rare: Math.max(0, Math.floor(Number(rawBooks.rare) || 0)),
+    epic: Math.max(0, Math.floor(Number(rawBooks.epic) || 0)),
+    legendary: Math.max(0, Math.floor(Number(rawBooks.legendary) || 0)),
+    unique: Math.max(0, Math.floor(Number(rawBooks.unique) || 0)),
+  };
+
   return {
     ...merged,
     forgeShards,
@@ -114,6 +124,7 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
     shopRefreshSeed,
     shopBoughtKeys,
     shopStockTier,
+    skillBooks,
   };
 }
 

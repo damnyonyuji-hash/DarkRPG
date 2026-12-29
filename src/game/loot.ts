@@ -419,7 +419,7 @@ export function createStarterSave(heroClass: HeroClass): CharacterSave {
     bossKills: 0,
     difficulty: 'normal',
     lastLocation: 1,
-    skillPoints: 2,
+    skillPoints: 0,
     skillRanks: getDefaultSkillRanks(heroClass),
     equippedSkills: getDefaultEquippedSkills(heroClass),
     currentTownId: 'oakhaven',
@@ -429,6 +429,7 @@ export function createStarterSave(heroClass: HeroClass): CharacterSave {
     shopRefreshSeed: 0,
     shopBoughtKeys: [],
     shopStockTier: 1,
+    skillBooks: { common: 1, uncommon: 0, rare: 0, epic: 0, legendary: 0, unique: 0 },
   };
 }
 

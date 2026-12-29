@@ -2628,67 +2628,234 @@ export function getEquippedSkills(
   });
 }
 
+export interface SkillBookDef {
+  rarity: Rarity;
+  name: string;
+  shortName: string;
+  sp: number;
+  shopCost: number;
+  currency: 'gold' | 'diamonds';
+  dropNote: string;
+}
+
+export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
+  common: {
+    rarity: 'common',
+    name: 'Tattered Tome',
+    shortName: 'Tome',
+    sp: 1,
+    shopCost: 240,
+    currency: 'gold',
+    dropNote: 'Common drop',
+  },
+  uncommon: {
+    rarity: 'uncommon',
+    name: 'Apprentice Grimoire',
+    shortName: 'Grimoire',
+    sp: 3,
+    shopCost: 640,
+    currency: 'gold',
+    dropNote: 'Rare mob drop',
+  },
+  rare: {
+    rarity: 'rare',
+    name: 'Arcane Codex',
+    shortName: 'Codex',
+    sp: 8,
+    shopCost: 26,
+    currency: 'diamonds',
+    dropNote: 'Mini-Boss drop',
+  },
+  epic: {
+    rarity: 'epic',
+    name: 'Sovereign Manuscript',
+    shortName: 'Manuscript',
+    sp: 18,
+    shopCost: 68,
+    currency: 'diamonds',
+    dropNote: 'Scarce Boss drop',
+  },
+  legendary: {
+    rarity: 'legendary',
+    name: 'Astral Scripture',
+    shortName: 'Scripture',
+    sp: 40,
+    shopCost: 155,
+    currency: 'diamonds',
+    dropNote: 'Ultra-rare drop',
+  },
+  unique: {
+    rarity: 'unique',
+    name: 'Mythic Forbidden Tome',
+    shortName: 'Forbidden',
+    sp: 100,
+    shopCost: 340,
+    currency: 'diamonds',
+    dropNote: 'Legendary drop',
+  },
+};
+
+export function rollSkillBookDrop(
+  difficulty: Difficulty,
+  source: 'normal' | 'defective' | 'mini_boss' | 'boss' | 'major_boss'
+): Rarity | null {
+  const diffMult = difficulty === 'fatal' ? 2.1 : difficulty === 'hard' ? 1.45 : 1.0;
+  // Total drop chance per source (steep rarity curve!)
+  const chance =
+    source === 'major_boss'
+      ? 0.92
+      : source === 'boss'
+      ? 0.58
+      : source === 'mini_boss'
+      ? 0.34
+      : source === 'defective'
+      ? 0.1
+      : 0.032;
+  if (Math.random() > Math.min(0.98, chance * (0.9 + diffMult * 0.12))) return null;
+
+  const r = Math.random();
+  if (source === 'major_boss') {
+    if (r < 0.004 * diffMult) return 'unique';
+    if (r < 0.025 * diffMult) return 'legendary';
+    if (r < 0.11 * diffMult) return 'epic';
+    if (r < 0.34) return 'rare';
+    if (r < 0.68) return 'uncommon';
+    return 'common';
+  }
+  if (source === 'boss') {
+    if (r < 0.0015 * diffMult) return 'unique';
+    if (r < 0.012 * diffMult) return 'legendary';
+    if (r < 0.065 * diffMult) return 'epic';
+    if (r < 0.24) return 'rare';
+    if (r < 0.58) return 'uncommon';
+    return 'common';
+  }
+  if (source === 'mini_boss') {
+    if (r < 0.0004 * diffMult) return 'unique';
+    if (r < 0.005 * diffMult) return 'legendary';
+    if (r < 0.028 * diffMult) return 'epic';
+    if (r < 0.14) return 'rare';
+    if (r < 0.44) return 'uncommon';
+    return 'common';
+  }
+  if (source === 'defective') {
+    if (r < 0.0015 * diffMult) return 'legendary';
+    if (r < 0.01 * diffMult) return 'epic';
+    if (r < 0.06) return 'rare';
+    if (r < 0.28) return 'uncommon';
+    return 'common';
+  }
+  // Regular mob
+  if (r < 0.002 * diffMult) return 'epic';
+  if (r < 0.018 * diffMult) return 'rare';
+  if (r < 0.14) return 'uncommon';
+  return 'common';
+}
+
+// Multiples-of-5 Skill Point upgrade costs: Unlock(0->1)=5, R1->2=5, R2->3=15, R3->4=25, R4->5=50
+export const SKILL_UPGRADE_COSTS: Record<number, number> = {
+  0: 5,
+  1: 5,
+  2: 15,
+  3: 25,
+  4: 50,
+};
+
+export function getSkillUpgradeCost(currentRank: number): number {
+  return SKILL_UPGRADE_COSTS[currentRank] ?? 50;
+}
+
+export function getSkillTotalInvested(baseRank: number, currentRank: number): number {
+  let total = 0;
+  for (let r = Math.max(0, baseRank); r < Math.max(0, currentRank); r++) {
+    total += getSkillUpgradeCost(r);
+  }
+  return total;
+}
+
 export function getSkillRankMultiplier(rank: number): number {
-  return 1 + Math.max(0, rank - 1) * 0.22;
+  const table = [1.0, 1.45, 2.1, 2.95, 4.1];
+  const idx = Math.max(0, Math.min(table.length - 1, Math.floor(rank) - 1));
+  return table[idx];
 }
 
 export function getSkillRankCooldown(baseCooldown: number, rank: number): number {
-  const cdMult = Math.max(0.72, 1 - Math.max(0, rank - 1) * 0.07);
-  return Math.max(0.2, Math.round(baseCooldown * cdMult * 10) / 10);
+  const table = [1.0, 0.89, 0.78, 0.68, 0.58];
+  const idx = Math.max(0, Math.min(table.length - 1, Math.floor(rank) - 1));
+  return Math.max(0.2, Math.round(baseCooldown * table[idx] * 10) / 10);
+}
+
+export function getSkillRankMilestoneTag(rank: number): string {
+  if (rank >= 5) return 'R5 MASTER: Twin Nova + 2× Spirit Ally + 35% Shield + ATK Buff!';
+  if (rank >= 4) return 'R4 NEW: Summons Spirit Guardian Ally + Enhanced Shield!';
+  if (rank >= 3) return 'R3 NEW: Aegis Shield (+18% HP) + Shockwave Nova on cast!';
+  if (rank >= 2) return 'R2 NEW: Bonus Echo Bolt / +15% Extra Shield & Heal!';
+  return 'Upgrade to R2 to unlock Echo Strike & bigger effects!';
 }
 
 export function getSkillRankBonusNote(skill: SkillDef, rank: number): string {
   const effRank = Math.max(1, rank);
+  const milestone =
+    effRank >= 5
+      ? ' · +Twin Nova +2 Allies +35% SHD'
+      : effRank >= 4
+      ? ' · +Spirit Ally'
+      : effRank >= 3
+      ? ' · +18% SHD +Nova'
+      : effRank >= 2
+      ? ' · +Echo Strike'
+      : '';
   switch (skill.id) {
     case 'arcane_bolt':
-      return `Pierce ${2 + Math.floor(effRank / 3)} (next +1 at R3)`;
+      return `Pierce ${2 + Math.floor(effRank / 2)}${milestone}`;
     case 'chain_lightning':
-      return `Chains to ${5 + Math.floor(effRank / 2)} foes (+1 at R2/R4)`;
+      return `Chains ${5 + effRank} foes${milestone}`;
     case 'aether_shield': {
-      const pct = Math.round(Math.min(0.75, 0.42 * getSkillRankMultiplier(effRank)) * 100);
-      return `Shield ${pct}% Max HP (cap 75%)`;
+      const pct = Math.round(Math.min(0.95, 0.42 * getSkillRankMultiplier(effRank)) * 100);
+      return `Shield ${pct}% HP · ${6 + effRank * 1.4}s${milestone}`;
     }
-    case 'raise_skeletons':
-      return `Spawn ${effRank >= 4 ? 3 : 2} · Cap ${effRank >= 3 ? 6 : 4} · Life ${16 + effRank * 2}s`;
+    case 'raise_skeletons': {
+      const cnt = effRank >= 5 ? 5 : effRank >= 3 ? 4 : effRank >= 2 ? 3 : 2;
+      const cap = effRank >= 5 ? 12 : effRank >= 4 ? 10 : effRank >= 3 ? 8 : effRank >= 2 ? 6 : 4;
+      return `Spawn ${cnt} (Cap ${cap})${effRank >= 5 ? ' +Golem' : ''}${milestone}`;
+    }
     case 'summon_golem':
-      return `Golem ATK ${Math.round(195 * getSkillRankMultiplier(effRank))}% · Life ${Math.round(20 + effRank * 2.5)}s`;
+      return `Golem x${effRank >= 3 ? 2 : 1} · ATK ${Math.round(195 * getSkillRankMultiplier(effRank))}%${milestone}`;
     case 'wolf_spirit':
-      return `Max ${effRank >= 3 ? 2 : 1} Wolf · Life ${18 + effRank * 2}s`;
+      return `Max ${effRank >= 3 ? 3 : effRank >= 2 ? 2 : 1} Wolves${effRank >= 4 ? ' +Heal' : ''}${milestone}`;
     case 'whirlwind':
-      return `Duration ${(1.8 + (effRank - 1) * 0.18).toFixed(1)}s · Tick DMG scales`;
+      return `Duration ${(1.8 + (effRank - 1) * 0.25).toFixed(1)}s${milestone}`;
     case 'raging_spin':
-      return `Duration ${(2.0 + (effRank - 1) * 0.2).toFixed(1)}s · Tick DMG scales`;
+      return `Duration ${(2.0 + (effRank - 1) * 0.25).toFixed(1)}s${milestone}`;
     case 'death_blossom':
-      return `Duration ${(1.4 + (effRank - 1) * 0.15).toFixed(2)}s · Strike DMG scales`;
+      return `Duration ${(1.4 + (effRank - 1) * 0.2).toFixed(2)}s${milestone}`;
     case 'thousand_fists':
-      return `Duration ${(1.65 + (effRank - 1) * 0.2).toFixed(2)}s · Flurry DMG scales`;
+      return `Duration ${(1.65 + (effRank - 1) * 0.24).toFixed(2)}s${milestone}`;
     case 'inner_zen': {
-      const rPct = Math.round(Math.min(0.85, 0.42 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${rPct}% HP & MP · Buff ${(7 + effRank * 1.2).toFixed(1)}s`;
+      const rPct = Math.round(Math.min(0.95, 0.42 * getSkillRankMultiplier(effRank)) * 100);
+      return `Heal ${rPct}% HP/MP · ${(7 + effRank * 1.6).toFixed(1)}s${milestone}`;
     }
     case 'nature_bloom': {
-      const hPct = Math.round(Math.min(0.55, 0.28 * getSkillRankMultiplier(effRank)) * 100);
-      const sPct = Math.round(0.28 * getSkillRankMultiplier(effRank) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP`;
+      const hPct = Math.round(Math.min(0.75, 0.28 * getSkillRankMultiplier(effRank)) * 100);
+      const sPct = Math.round(Math.min(0.9, 0.28 * getSkillRankMultiplier(effRank)) * 100);
+      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
     }
     case 'chi_barrier': {
-      const hPct = Math.round(0.2 * getSkillRankMultiplier(effRank) * 100);
-      const sPct = Math.round(Math.min(0.62, 0.34 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP`;
+      const hPct = Math.round(Math.min(0.65, 0.2 * getSkillRankMultiplier(effRank)) * 100);
+      const sPct = Math.round(Math.min(0.92, 0.34 * getSkillRankMultiplier(effRank)) * 100);
+      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
     }
     case 'aegis_wings': {
-      const sPct = Math.round(Math.min(0.68, 0.38 * getSkillRankMultiplier(effRank)) * 100);
-      return `Shield ${sPct}% Max HP (cap 68%)`;
+      const sPct = Math.round(Math.min(0.95, 0.38 * getSkillRankMultiplier(effRank)) * 100);
+      return `Shield ${sPct}% Max HP${milestone}`;
     }
     case 'phoenix_ward': {
-      const hPct = Math.round(0.24 * getSkillRankMultiplier(effRank) * 100);
-      const sPct = Math.round(Math.min(0.6, 0.32 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP`;
+      const hPct = Math.round(Math.min(0.7, 0.24 * getSkillRankMultiplier(effRank)) * 100);
+      const sPct = Math.round(Math.min(0.92, 0.32 * getSkillRankMultiplier(effRank)) * 100);
+      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
     }
     default:
-      return skill.branch === 'utility'
-        ? 'Boosts effect strength & lowers CD'
-        : 'Increases DMG & lowers CD per rank';
+      return getSkillRankMilestoneTag(effRank);
   }
 }
 
