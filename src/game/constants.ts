@@ -2644,7 +2644,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Tattered Tome',
     shortName: 'Tome',
     sp: 1,
-    shopCost: 240,
+    shopCost: 650,
     currency: 'gold',
     dropNote: 'Common drop',
   },
@@ -2653,7 +2653,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Apprentice Grimoire',
     shortName: 'Grimoire',
     sp: 3,
-    shopCost: 640,
+    shopCost: 1850,
     currency: 'gold',
     dropNote: 'Rare mob drop',
   },
@@ -2662,7 +2662,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Arcane Codex',
     shortName: 'Codex',
     sp: 8,
-    shopCost: 26,
+    shopCost: 36,
     currency: 'diamonds',
     dropNote: 'Mini-Boss drop',
   },
@@ -2671,7 +2671,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Sovereign Manuscript',
     shortName: 'Manuscript',
     sp: 18,
-    shopCost: 68,
+    shopCost: 85,
     currency: 'diamonds',
     dropNote: 'Scarce Boss drop',
   },
@@ -2680,7 +2680,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Astral Scripture',
     shortName: 'Scripture',
     sp: 40,
-    shopCost: 155,
+    shopCost: 190,
     currency: 'diamonds',
     dropNote: 'Ultra-rare drop',
   },
@@ -2689,7 +2689,7 @@ export const SKILL_BOOK_META: Record<Rarity, SkillBookDef> = {
     name: 'Mythic Forbidden Tome',
     shortName: 'Forbidden',
     sp: 100,
-    shopCost: 340,
+    shopCost: 420,
     currency: 'diamonds',
     dropNote: 'Legendary drop',
   },
@@ -2785,82 +2785,346 @@ export function getSkillRankCooldown(baseCooldown: number, rank: number): number
   return Math.max(0.2, Math.round(baseCooldown * table[idx] * 10) / 10);
 }
 
-export function getSkillRankMilestoneTag(rank: number): string {
-  if (rank >= 5) return 'R5 MASTER: Twin Nova + 2× Spirit Ally + 35% Shield + ATK Buff!';
-  if (rank >= 4) return 'R4 NEW: Summons Spirit Guardian Ally + Enhanced Shield!';
-  if (rank >= 3) return 'R3 NEW: Aegis Shield (+18% HP) + Shockwave Nova on cast!';
-  if (rank >= 2) return 'R2 NEW: Bonus Echo Bolt / +15% Extra Shield & Heal!';
-  return 'Upgrade to R2 to unlock Echo Strike & bigger effects!';
+export type SkillUpgradeTheme =
+  | 'summon'
+  | 'shield'
+  | 'heal'
+  | 'projectile'
+  | 'lightning'
+  | 'aoe_storm'
+  | 'dash_mobility'
+  | 'melee_spin';
+
+const SUMMON_SKILL_IDS = new Set([
+  'raise_skeletons',
+  'summon_golem',
+  'arise_army',
+  'monarch_eclipse',
+  'wolf_spirit',
+  'pack_alpha',
+  'ancient_colossus',
+  'turret_volley',
+  'shadow_clone',
+]);
+
+export function getSkillUpgradeTheme(skill: SkillDef): SkillUpgradeTheme {
+  const id = skill.id.toLowerCase();
+  const icon = (skill.icon || '').toLowerCase();
+  const tag = (skill.effectTag || '').toLowerCase();
+  if (SUMMON_SKILL_IDS.has(id)) return 'summon';
+  if (
+    id.includes('shield') ||
+    id.includes('barrier') ||
+    id.includes('resolve') ||
+    id.includes('aegis') ||
+    id.includes('ward') ||
+    id.includes('dominion') ||
+    icon.includes('shield') ||
+    icon.includes('aegis') ||
+    icon.includes('resolve')
+  ) {
+    return 'shield';
+  }
+  if (
+    id.includes('bloom') ||
+    id.includes('zen') ||
+    id.includes('consecrat') ||
+    id.includes('banner') ||
+    id.includes('smoke') ||
+    tag.includes('heal') ||
+    tag.includes('buff')
+  ) {
+    return 'heal';
+  }
+  if (
+    id.includes('lightning') ||
+    id.includes('beam') ||
+    id.includes('snipe_beam') ||
+    id.includes('thunder') ||
+    id.includes('storm_arc') ||
+    icon.includes('chain') ||
+    icon.includes('beam')
+  ) {
+    return 'lightning';
+  }
+  if (
+    id.includes('dash') ||
+    id.includes('vault') ||
+    id.includes('leap') ||
+    id.includes('dive') ||
+    id.includes('exchange') ||
+    id.includes('backstab') ||
+    id.includes('blink') ||
+    icon.includes('dash') ||
+    icon.includes('vault') ||
+    icon.includes('leap')
+  ) {
+    return 'dash_mobility';
+  }
+  if (
+    id.includes('meteor') ||
+    id.includes('blizzard') ||
+    id.includes('nova') ||
+    id.includes('rain') ||
+    id.includes('barrage') ||
+    id.includes('shatter') ||
+    id.includes('slam') ||
+    id.includes('vortex') ||
+    id.includes('roots') ||
+    id.includes('cloud') ||
+    id.includes('trap') ||
+    id.includes('heavens_hammer') ||
+    icon.includes('meteor') ||
+    icon.includes('blizzard') ||
+    icon.includes('rain') ||
+    icon.includes('slam') ||
+    icon.includes('poison_cloud')
+  ) {
+    return 'aoe_storm';
+  }
+  if (
+    id.includes('bolt') ||
+    id.includes('lance') ||
+    id.includes('shot') ||
+    id.includes('volley') ||
+    id.includes('arrow') ||
+    id.includes('knives') ||
+    id.includes('snipe') ||
+    id.includes('thorn') ||
+    id.includes('wave') ||
+    id.includes('orbit') ||
+    icon.includes('arrow') ||
+    icon.includes('bolt') ||
+    icon.includes('bullet') ||
+    icon.includes('knives')
+  ) {
+    return 'projectile';
+  }
+  return 'melee_spin';
+}
+
+export function getSkillRankMilestoneTag(rank: number, theme: SkillUpgradeTheme = 'melee_spin'): string {
+  if (theme === 'shield') {
+    if (rank >= 5) return 'R5: Bastion (0.8s Invuln + Retribution + ATK Buff)';
+    if (rank >= 4) return 'R4: Restores +14% HP & +12% MP on cast';
+    if (rank >= 3) return 'R3: Thorns Pulse damages nearby foes + Armor Buff';
+    if (rank >= 2) return 'R2: Stronger Shield (+15%) + Brief Speed/Cleanse';
+    return 'Upgrade to unlock stronger barrier & thorns!';
+  }
+  if (theme === 'heal') {
+    if (rank >= 5) return 'R5: Sanctuary Aura (+22% HP/MP + ATK & ARM Buff)';
+    if (rank >= 4) return 'R4: Purifying Pulse knocks back & slows foes';
+    if (rank >= 3) return 'R3: Overheal Barrier (+20% Max HP Shield)';
+    if (rank >= 2) return 'R2: Vital Surge (+12% extra HP & +15% MP)';
+    return 'Upgrade to unlock overheal shield & aura!';
+  }
+  if (theme === 'lightning') {
+    if (rank >= 5) return 'R5: Tempest Surge (3 Arcs + Stun + Power Buff)';
+    if (rank >= 4) return 'R4: Overload Twin Arcs chain nearby enemies';
+    if (rank >= 3) return 'R3: Shock Stun (0.85s) on arc targets';
+    if (rank >= 2) return 'R2: Bonus Static Arc jumps to nearest foe';
+    return 'Upgrade to unlock extra arcs & shock stun!';
+  }
+  if (theme === 'projectile') {
+    if (rank >= 5) return 'R5: Explosive Barrage (+3 exploding piercing shots)';
+    if (rank >= 4) return 'R4: +2 Bonus Fan Projectiles (Triple Spread)';
+    if (rank >= 3) return 'R3: Piercing Tip (extra pierce & velocity)';
+    if (rank >= 2) return 'R2: +1 Bonus Angled Projectile';
+    return 'Upgrade to add extra shots & explosive tips!';
+  }
+  if (theme === 'aoe_storm') {
+    if (rank >= 5) return 'R5: Cataclysm Encore (6 extra strikes + Twin Ring)';
+    if (rank >= 4) return 'R4: Gravity Pull & Chill slows enemies inside';
+    if (rank >= 3) return 'R3: +3 Falling Elemental Shards strike area';
+    if (rank >= 2) return 'R2: Bigger Blast Radius + Aftershock Ring';
+    return 'Upgrade to expand blast & rain extra shards!';
+  }
+  if (theme === 'dash_mobility') {
+    if (rank >= 5) return 'R5: Execution Surge (Twin Echo + Crit Burst)';
+    if (rank >= 4) return 'R4: Phantom Dodge (+0.45s Invuln + Arrival Stun)';
+    if (rank >= 3) return 'R3: Leaves damaging elemental trail zone';
+    if (rank >= 2) return 'R2: Afterimage Echo Slash at departure spot';
+    return 'Upgrade to add afterimage echo & trail zone!';
+  }
+  if (rank >= 5) return 'R5: Bloodlust Wave (Giant Cleave + Execute + ATK)';
+  if (rank >= 4) return 'R4: Shockwave Fissure forward (Stun & Launch)';
+  if (rank >= 3) return 'R3: Lifesteal Cleave (+4% HP/hit up to 16%) + DoT';
+  if (rank >= 2) return 'R2: Twin Echo Slash extends blade arc';
+  return 'Upgrade to add echo cleave & lifesteal!';
 }
 
 export function getSkillRankBonusNote(skill: SkillDef, rank: number): string {
   const effRank = Math.max(1, rank);
-  const milestone =
-    effRank >= 5
-      ? ' · +Twin Nova +2 Allies +35% SHD'
-      : effRank >= 4
-      ? ' · +Spirit Ally'
-      : effRank >= 3
-      ? ' · +18% SHD +Nova'
-      : effRank >= 2
-      ? ' · +Echo Strike'
-      : '';
   switch (skill.id) {
-    case 'arcane_bolt':
-      return `Pierce ${2 + Math.floor(effRank / 2)}${milestone}`;
-    case 'chain_lightning':
-      return `Chains ${5 + effRank} foes${milestone}`;
-    case 'aether_shield': {
-      const pct = Math.round(Math.min(0.95, 0.42 * getSkillRankMultiplier(effRank)) * 100);
-      return `Shield ${pct}% HP · ${6 + effRank * 1.4}s${milestone}`;
-    }
+    // === UNIQUE SUMMON EVOLUTIONS ===
     case 'raise_skeletons': {
       const cnt = effRank >= 5 ? 5 : effRank >= 3 ? 4 : effRank >= 2 ? 3 : 2;
       const cap = effRank >= 5 ? 12 : effRank >= 4 ? 10 : effRank >= 3 ? 8 : effRank >= 2 ? 6 : 4;
-      return `Spawn ${cnt} (Cap ${cap})${effRank >= 5 ? ' +Golem' : ''}${milestone}`;
+      const types =
+        effRank >= 5
+          ? ' +Death Knight +Bone Golem'
+          : effRank >= 4
+          ? ' +Death Knight +Mage'
+          : effRank >= 3
+          ? ' +2× Skeleton Mage'
+          : effRank >= 2
+          ? ' +Skeleton Mage'
+          : ' (Warrior/Archer)';
+      return `Raise ${cnt} (Cap ${cap})${types}`;
     }
-    case 'summon_golem':
-      return `Golem x${effRank >= 3 ? 2 : 1} · ATK ${Math.round(195 * getSkillRankMultiplier(effRank))}%${milestone}`;
-    case 'wolf_spirit':
-      return `Max ${effRank >= 3 ? 3 : effRank >= 2 ? 2 : 1} Wolves${effRank >= 4 ? ' +Heal' : ''}${milestone}`;
+    case 'summon_golem': {
+      const atkPct = Math.round(195 * getSkillRankMultiplier(effRank));
+      if (effRank >= 5) return `2× Titan Golems + Death Knight · ATK ${atkPct}% · Quake`;
+      if (effRank >= 4) return `Golem + Death Knight · Bone Ward SHD · ATK ${atkPct}%`;
+      if (effRank >= 3) return `2× Bone Golems (Twin Slam) · ATK ${atkPct}%`;
+      if (effRank >= 2) return `Giant Golem (Slow Slam +30% range) · ATK ${atkPct}%`;
+      return `1× Bone Golem (AoE Slam) · ATK ${atkPct}%`;
+    }
+    case 'arise_army': {
+      const cnt = effRank >= 5 ? 6 : effRank >= 4 ? 5 : effRank >= 2 ? 4 : 3;
+      const cap = effRank >= 5 ? 14 : effRank >= 4 ? 12 : effRank >= 3 ? 10 : effRank >= 2 ? 8 : 6;
+      const extra =
+        effRank >= 5
+          ? ' +Royal Death Knight & 2 Mages'
+          : effRank >= 4
+          ? ' +Shadow Death Knight (Shred)'
+          : effRank >= 3
+          ? ' +Shadow Death Knight'
+          : effRank >= 2
+          ? ' +Shadow Mage'
+          : ' (Shadow Soldiers)';
+      return `Raise ${cnt} (Cap ${cap})${extra}`;
+    }
+    case 'monarch_eclipse': {
+      const skulls = effRank >= 5 ? 18 : effRank >= 2 ? 14 : 10;
+      const squad =
+        effRank >= 5
+          ? '2× Shadow Knights + Death Knight'
+          : effRank >= 4
+          ? 'Shadow Knight + 2 Mages + Heal'
+          : effRank >= 3
+          ? 'Shadow Knight + Death Knight'
+          : 'Shadow Knight';
+      return `${squad} · ${skulls} homing skulls`;
+    }
+    case 'wolf_spirit': {
+      const cap = effRank;
+      const spawn = effRank >= 5 ? 3 : effRank >= 4 ? 2 : 1;
+      const extra =
+        effRank >= 5
+          ? ' (2× Alpha Wolves +25% Howl Heal)'
+          : effRank >= 4
+          ? ' (Alpha Wolf +18% Howl Heal)'
+          : effRank >= 3
+          ? ' +Alpha Spirit Wolf!'
+          : effRank >= 2
+          ? ' (Faster pack lunge)'
+          : ' (Spirit Wolf)';
+      return `Spawn ${spawn} (Cap ${cap})${extra}`;
+    }
+    case 'pack_alpha': {
+      const cnt = effRank >= 5 ? 6 : effRank >= 4 ? 5 : effRank >= 2 ? 4 : 3;
+      const cap = effRank >= 5 ? 12 : effRank >= 4 ? 11 : effRank >= 3 ? 9 : effRank >= 2 ? 7 : 5;
+      const extra =
+        effRank >= 5
+          ? ' (3× Alpha +Thorn Ring)'
+          : effRank >= 4
+          ? ' (2× Alpha +Howl SHD)'
+          : effRank >= 3
+          ? ' (2× Alpha Wolves)'
+          : effRank >= 2
+          ? ' +Alpha Wolf'
+          : ' (Spirit Wolves)';
+      return `Pack ${cnt} (Cap ${cap})${extra}`;
+    }
+    case 'ancient_colossus': {
+      const bCnt = effRank >= 4 ? 12 : effRank >= 2 ? 9 : 6;
+      const squad =
+        effRank >= 5
+          ? '2× Colossi + Alpha Pack + Heal'
+          : effRank >= 4
+          ? '2× Elder Colossi'
+          : effRank >= 3
+          ? 'Colossus + 2× Alpha Wolves'
+          : 'Elder Colossus';
+      return `${squad} · ${bCnt} boulders`;
+    }
+    case 'turret_volley': {
+      const orbs = effRank >= 5 ? 9 : effRank >= 3 ? 7 : 5;
+      const extra =
+        effRank >= 5
+          ? ' +2 Overcharged Turrets (Cap 4, Explosive)'
+          : effRank >= 4
+          ? ' +2 Auto-Turrets (Cap 3, Pierce)'
+          : effRank >= 3
+          ? ' +Auto-Turret (Cap 2)'
+          : effRank >= 2
+          ? ' +Deploys 1 Auto-Turret!'
+          : '';
+      return `${orbs} homing orbs${extra}`;
+    }
+    case 'shadow_clone': {
+      const waves = effRank >= 5 ? 5 : effRank >= 3 ? 4 : 3;
+      const extra =
+        effRank >= 5
+          ? ' +3 Shadow Decoys (Cap 4)'
+          : effRank >= 4
+          ? ' +2 Decoys (Cap 3, Poison)'
+          : effRank >= 3
+          ? ' +Decoy Cap 2'
+          : effRank >= 2
+          ? ' +1 Shadow Decoy ally!'
+          : '';
+      return `${waves} waves/side${extra}`;
+    }
+
+    // === CLASSIC SPECIFIC STATS + THEME MILESTONE ===
+    case 'arcane_bolt':
+      return `Pierce ${2 + Math.floor(effRank / 2)} · ${getSkillRankMilestoneTag(effRank, 'projectile')}`;
+    case 'chain_lightning':
+      return `Chains ${5 + effRank} foes · ${getSkillRankMilestoneTag(effRank, 'lightning')}`;
+    case 'aether_shield': {
+      const pct = Math.round(Math.min(0.95, 0.42 * getSkillRankMultiplier(effRank)) * 100);
+      return `Shield ${pct}% HP · ${(6 + effRank * 1.4).toFixed(1)}s · ${getSkillRankMilestoneTag(effRank, 'shield')}`;
+    }
     case 'whirlwind':
-      return `Duration ${(1.8 + (effRank - 1) * 0.25).toFixed(1)}s${milestone}`;
+      return `Duration ${(1.8 + (effRank - 1) * 0.25).toFixed(1)}s · ${getSkillRankMilestoneTag(effRank, 'melee_spin')}`;
     case 'raging_spin':
-      return `Duration ${(2.0 + (effRank - 1) * 0.25).toFixed(1)}s${milestone}`;
+      return `Duration ${(2.0 + (effRank - 1) * 0.25).toFixed(1)}s · ${getSkillRankMilestoneTag(effRank, 'melee_spin')}`;
     case 'death_blossom':
-      return `Duration ${(1.4 + (effRank - 1) * 0.2).toFixed(2)}s${milestone}`;
+      return `Duration ${(1.4 + (effRank - 1) * 0.2).toFixed(2)}s · ${getSkillRankMilestoneTag(effRank, 'melee_spin')}`;
     case 'thousand_fists':
-      return `Duration ${(1.65 + (effRank - 1) * 0.24).toFixed(2)}s${milestone}`;
+      return `Duration ${(1.65 + (effRank - 1) * 0.24).toFixed(2)}s · ${getSkillRankMilestoneTag(effRank, 'melee_spin')}`;
     case 'inner_zen': {
       const rPct = Math.round(Math.min(0.95, 0.42 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${rPct}% HP/MP · ${(7 + effRank * 1.6).toFixed(1)}s${milestone}`;
+      return `Heal ${rPct}% HP/MP · ${getSkillRankMilestoneTag(effRank, 'heal')}`;
     }
     case 'nature_bloom': {
       const hPct = Math.round(Math.min(0.75, 0.28 * getSkillRankMultiplier(effRank)) * 100);
       const sPct = Math.round(Math.min(0.9, 0.28 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
+      return `Heal ${hPct}% · SHD ${sPct}% · ${getSkillRankMilestoneTag(effRank, 'heal')}`;
     }
     case 'chi_barrier': {
       const hPct = Math.round(Math.min(0.65, 0.2 * getSkillRankMultiplier(effRank)) * 100);
       const sPct = Math.round(Math.min(0.92, 0.34 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
+      return `Heal ${hPct}% · SHD ${sPct}% · ${getSkillRankMilestoneTag(effRank, 'shield')}`;
     }
     case 'aegis_wings': {
       const sPct = Math.round(Math.min(0.95, 0.38 * getSkillRankMultiplier(effRank)) * 100);
-      return `Shield ${sPct}% Max HP${milestone}`;
+      return `Shield ${sPct}% Max HP · ${getSkillRankMilestoneTag(effRank, 'shield')}`;
     }
     case 'phoenix_ward': {
       const hPct = Math.round(Math.min(0.7, 0.24 * getSkillRankMultiplier(effRank)) * 100);
       const sPct = Math.round(Math.min(0.92, 0.32 * getSkillRankMultiplier(effRank)) * 100);
-      return `Heal ${hPct}% · Shield ${sPct}% HP${milestone}`;
+      return `Heal ${hPct}% · SHD ${sPct}% · ${getSkillRankMilestoneTag(effRank, 'shield')}`;
     }
     default:
-      return getSkillRankMilestoneTag(effRank);
+      return getSkillRankMilestoneTag(effRank, getSkillUpgradeTheme(skill));
   }
 }
 
 export function skillResetCost(level: number): number {
-  return Math.max(120, level * 85);
+  return Math.max(450, level * 220);
 }
 
 export const SKILL_FUSIONS: Record<

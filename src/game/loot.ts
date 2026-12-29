@@ -613,8 +613,8 @@ export function generateShopGearOffers(save: CharacterSave): ShopGearOffer[] {
   const keyPrefix = `${tier}_${refresh}`;
   const goldCost = (rarity: Rarity, mult = 1) => {
     const rIdx = RARITY_ORDER.indexOf(rarity);
-    const base = [110, 175, 310, 580, 1150, 2200][rIdx] ?? 180;
-    return Math.round((base + itemLevel * (22 + rIdx * 11)) * mult);
+    const base = [420, 720, 1450, 2900, 6200, 12500][rIdx] ?? 720;
+    return Math.round((base + itemLevel * (65 + rIdx * 38)) * mult);
   };
 
   return [
@@ -643,7 +643,7 @@ export function generateShopGearOffers(save: CharacterSave): ShopGearOffer[] {
       key: `${keyPrefix}_feat`,
       tag: 'MASTERWORK',
       item: makeSeededShopItem(rand, itemLevel + 1, featSlot, featRarity, save.heroClass, `${keyPrefix}_feat`),
-      cost: featRarity === 'legendary' ? 75 : featRarity === 'epic' ? 32 : 16,
+      cost: featRarity === 'legendary' ? 95 : featRarity === 'epic' ? 42 : 22,
       currency: 'diamonds',
     },
   ];

@@ -523,7 +523,7 @@ export function RpgPanels({
   };
 
   const restockShop = () => {
-    const cost = 100 + shopTier * 20;
+    const cost = 380 + shopTier * 95;
     if (save.gold < cost) return flashToast(`Need ${cost}g to restock`, '#fb7185');
     onUpdateSave((p) => {
       if (p.gold < cost) return p;
@@ -578,7 +578,7 @@ export function RpgPanels({
   };
 
   const buyMysteryBook = () => {
-    const cost = 300;
+    const cost = 1150;
     if (save.gold < cost) return flashToast(`Need ${cost}g`, '#fb7185');
     const r = rollWeightedRarity({
       common: 58,
@@ -607,38 +607,38 @@ export function RpgPanels({
   ) => {
     const bagFull = save.inventory.length >= 48;
     if (kind === 'hp') {
-      if (save.gold < 55) return flashToast('Need 55g', '#fb7185');
-      onUpdateSave((p) => (p.gold < 55 ? p : { ...p, gold: p.gold - 55, hpPotions: p.hpPotions + 2 }));
+      if (save.gold < 180) return flashToast('Need 180g', '#fb7185');
+      onUpdateSave((p) => (p.gold < 180 ? p : { ...p, gold: p.gold - 180, hpPotions: p.hpPotions + 2 }));
       sfx.playCoin();
       flashToast('+2 HP Potions (50% heal)', '#4ade80');
     } else if (kind === 'hp_pack') {
-      if (save.gold < 120) return flashToast('Need 120g', '#fb7185');
-      onUpdateSave((p) => (p.gold < 120 ? p : { ...p, gold: p.gold - 120, hpPotions: p.hpPotions + 5 }));
+      if (save.gold < 390) return flashToast('Need 390g', '#fb7185');
+      onUpdateSave((p) => (p.gold < 390 ? p : { ...p, gold: p.gold - 390, hpPotions: p.hpPotions + 5 }));
       sfx.playCoin();
       flashToast('+5 HP Potions!', '#4ade80');
     } else if (kind === 'mp') {
-      if (save.gold < 45) return flashToast('Need 45g', '#fb7185');
-      onUpdateSave((p) => (p.gold < 45 ? p : { ...p, gold: p.gold - 45, mpPotions: p.mpPotions + 2 }));
+      if (save.gold < 150) return flashToast('Need 150g', '#fb7185');
+      onUpdateSave((p) => (p.gold < 150 ? p : { ...p, gold: p.gold - 150, mpPotions: p.mpPotions + 2 }));
       sfx.playCoin();
       flashToast('+2 MP Potions (60% restore)', '#38bdf8');
     } else if (kind === 'shards') {
-      if (save.gold < 160) return flashToast('Need 160g', '#fb7185');
+      if (save.gold < 680) return flashToast('Need 680g', '#fb7185');
       onUpdateSave((p) =>
-        p.gold < 160 ? p : { ...p, gold: p.gold - 160, forgeShards: (p.forgeShards ?? 0) + 8 }
+        p.gold < 680 ? p : { ...p, gold: p.gold - 680, forgeShards: (p.forgeShards ?? 0) + 8 }
       );
       sfx.playLoot();
       flashToast('+8 Forge Shards', '#fb923c');
     } else if (kind === 'drill') {
-      if (save.diamonds < 20) return flashToast('Need 20◆', '#fb7185');
+      if (save.diamonds < 25) return flashToast('Need 25◆', '#fb7185');
       onUpdateSave((p) =>
-        p.diamonds < 20 ? p : { ...p, diamonds: p.diamonds - 20, socketDrills: p.socketDrills + 1 }
+        p.diamonds < 25 ? p : { ...p, diamonds: p.diamonds - 25, socketDrills: p.socketDrills + 1 }
       );
       sfx.playLoot();
       flashToast('+1 Socket Drill', '#c084fc');
     } else if (kind === 'gem') {
-      if (save.gold < 180) return flashToast('Need 180g', '#fb7185');
+      if (save.gold < 850) return flashToast('Need 850g', '#fb7185');
       const g = generateGem(1);
-      onUpdateSave((p) => (p.gold < 180 ? p : { ...p, gold: p.gold - 180, gems: [...p.gems, g] }));
+      onUpdateSave((p) => (p.gold < 850 ? p : { ...p, gold: p.gold - 850, gems: [...p.gems, g] }));
       setLastShopPull({ kind: 'gem', gem: g });
       sfx.playLoot();
       flashToast(`Got ${GEM_TIER_NAMES[g.tier - 1]} ${GEM_META[g.type].name}`, GEM_META[g.type].color);
@@ -648,18 +648,18 @@ export function RpgPanels({
         kind === 'crate_adv'
           ? {
               currency: 'gold' as const,
-              cost: 380,
+              cost: 1650,
               weights: { common: 45, uncommon: 34, rare: 16, epic: 4.2, legendary: 0.7, unique: 0.1 },
             }
           : kind === 'crate_gilded'
           ? {
               currency: 'diamonds' as const,
-              cost: 32,
+              cost: 42,
               weights: { common: 0, uncommon: 44, rare: 36, epic: 16, legendary: 3.5, unique: 0.5 },
             }
           : {
               currency: 'diamonds' as const,
-              cost: 110,
+              cost: 135,
               weights: { common: 0, uncommon: 0, rare: 42, epic: 40, legendary: 14.5, unique: 3.5 },
             };
       const hasFunds = cfg.currency === 'gold' ? save.gold >= cfg.cost : save.diamonds >= cfg.cost;
@@ -1892,7 +1892,7 @@ export function RpgPanels({
           {panel === 'shop' && (() => {
             const bagFull = save.inventory.length >= 48;
             const boughtSet = new Set(save.shopBoughtKeys ?? []);
-            const restockCost = 100 + shopTier * 20;
+            const restockCost = 380 + shopTier * 95;
             const activeBuffs = save.nextBattleBuffs ?? {};
             const activeBuffCount = [activeBuffs.atk, activeBuffs.def, activeBuffs.crit, activeBuffs.xp].filter(Boolean).length;
 
@@ -1901,7 +1901,7 @@ export function RpgPanels({
                 key: 'atk' as const,
                 title: 'Fury Elixir',
                 desc: '+35% ATK for entire next stage',
-                cost: 110,
+                cost: 480,
                 color: '#fb7185',
                 active: Boolean(activeBuffs.atk),
               },
@@ -1909,7 +1909,7 @@ export function RpgPanels({
                 key: 'def' as const,
                 title: 'Aegis Tonic',
                 desc: '+45% ARM & +25% Shield next stage',
-                cost: 95,
+                cost: 420,
                 color: '#38bdf8',
                 active: Boolean(activeBuffs.def),
               },
@@ -1917,7 +1917,7 @@ export function RpgPanels({
                 key: 'crit' as const,
                 title: 'Precision Brew',
                 desc: '+18% CRIT & +35% C.DMG next stage',
-                cost: 105,
+                cost: 460,
                 color: '#facc15',
                 active: Boolean(activeBuffs.crit),
               },
@@ -1925,7 +1925,7 @@ export function RpgPanels({
                 key: 'xp' as const,
                 title: 'Wisdom Scroll',
                 desc: '+50% XP earned next stage',
-                cost: 90,
+                cost: 390,
                 color: '#c084fc',
                 active: Boolean(activeBuffs.xp),
               },
@@ -1938,7 +1938,7 @@ export function RpgPanels({
                 title: 'HP Potions x2',
                 desc: 'Restores 50% Max HP each',
                 owned: `Owned: ${save.hpPotions}`,
-                cost: 55,
+                cost: 180,
                 currency: 'gold' as const,
                 color: '#fb7185',
                 isCrate: false,
@@ -1948,9 +1948,9 @@ export function RpgPanels({
                 key: 'hp_pack' as const,
                 cat: 'supplies' as const,
                 title: 'HP Potion Pack x5',
-                desc: 'Best value bundle (-12%)',
+                desc: 'Best value bundle (-13%)',
                 owned: `Owned: ${save.hpPotions}`,
-                cost: 120,
+                cost: 390,
                 currency: 'gold' as const,
                 color: '#f43f5e',
                 isCrate: false,
@@ -1962,7 +1962,7 @@ export function RpgPanels({
                 title: 'MP Potions x2',
                 desc: 'Restores 60% Max MP each',
                 owned: `Owned: ${save.mpPotions}`,
-                cost: 45,
+                cost: 150,
                 currency: 'gold' as const,
                 color: '#38bdf8',
                 isCrate: false,
@@ -1974,7 +1974,7 @@ export function RpgPanels({
                 title: 'Forge Shards x8',
                 desc: 'Enhance & reforge gear (+22%/lvl)',
                 owned: `Owned: ${shards}`,
-                cost: 160,
+                cost: 680,
                 currency: 'gold' as const,
                 color: '#fb923c',
                 isCrate: false,
@@ -1986,7 +1986,7 @@ export function RpgPanels({
                 title: 'Socket Drill x1',
                 desc: 'Open a gem slot in gear',
                 owned: `Owned: ${save.socketDrills}`,
-                cost: 20,
+                cost: 25,
                 currency: 'diamonds' as const,
                 color: '#c084fc',
                 isCrate: false,
@@ -1998,7 +1998,7 @@ export function RpgPanels({
                 title: 'Crude Gem Pouch',
                 desc: 'Random Tier 1 gem',
                 owned: `Gems: ${save.gems.length}`,
-                cost: 180,
+                cost: 850,
                 currency: 'gold' as const,
                 color: '#a855f7',
                 isCrate: false,
@@ -2010,7 +2010,7 @@ export function RpgPanels({
                 title: 'Adventurer Crate',
                 desc: `Lv.${save.level} random gear`,
                 owned: `Bag: ${save.inventory.length}/48`,
-                cost: 380,
+                cost: 1650,
                 currency: 'gold' as const,
                 color: '#cbd5e1',
                 isCrate: true,
@@ -2029,7 +2029,7 @@ export function RpgPanels({
                 title: 'Gilded Crate',
                 desc: `Uncommon+ Lv.${save.level} gear`,
                 owned: `Bag: ${save.inventory.length}/48`,
-                cost: 32,
+                cost: 42,
                 currency: 'diamonds' as const,
                 color: '#38bdf8',
                 isCrate: true,
@@ -2047,7 +2047,7 @@ export function RpgPanels({
                 title: 'Relic Vault',
                 desc: `Rare+ Lv.${save.level} gear`,
                 owned: `Bag: ${save.inventory.length}/48`,
-                cost: 110,
+                cost: 135,
                 currency: 'diamonds' as const,
                 color: '#fbbf24',
                 isCrate: true,
@@ -2332,7 +2332,7 @@ export function RpgPanels({
                     <button
                       onClick={buyMysteryBook}
                       className={`w-full flex flex-col gap-1.5 p-3 rounded-xl border-2 text-left transition-all ${
-                        save.gold >= 300
+                        save.gold >= 1150
                           ? 'bg-gradient-to-r from-[#131a30] to-[#1e1633] border-sky-400/70 hover:brightness-110 active:scale-[0.99]'
                           : 'bg-[#0c0f19] border-[#252b40] opacity-70'
                       }`}
@@ -2343,7 +2343,7 @@ export function RpgPanels({
                           <div className="text-[10px] text-slate-300">Random Skill Book (Common → Mythic)</div>
                         </div>
                         <span className="font-pixel text-[10px] px-2.5 py-1.5 rounded-lg border bg-amber-950/50 border-amber-400/70 text-amber-200 tabular-nums">
-                          300g
+                          1150g
                         </span>
                       </div>
                       <div className="flex flex-wrap gap-1 pt-1 border-t border-[#26304c]">
