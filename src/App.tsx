@@ -227,6 +227,7 @@ export default function App() {
   };
 
   const handleSwitchClass = (cls: HeroClass) => {
+    if (mode !== 'town' && mode !== 'title') return;
     setSaveRoot((prev) => {
       const updated: SaveRoot = { ...prev, activeClass: cls };
       persistSaveRoot(updated);
@@ -289,7 +290,10 @@ export default function App() {
     }
   };
 
+  const TOWN_ONLY_PANELS = new Set<OverlayPanel>(['quests', 'smith', 'gems', 'shop', 'classes']);
+
   const handleOpenPanel = (next: OverlayPanel) => {
+    if (TOWN_ONLY_PANELS.has(next) && mode !== 'town') return;
     engineRef.current?.clearInputs();
     setMenuOpen(false);
     setPanel(next);
@@ -367,6 +371,50 @@ export default function App() {
     setMode('title');
     engineRef.current?.setMode('title');
     sfx.playSpell();
+  };
+
+  const handleActivateDemoMode = () => {
+    setSaveRoot((prev) => {
+      const nextChars = { ...prev.characters };
+      for (const cid of HERO_CLASSES) {
+        const cur = nextChars[cid];
+        const matchingAdv = Object.values(ADVANCED_CLASSES).filter((a) => a.baseClass === cid);
+        const unlockedIds = matchingAdv.map((a) => a.id);
+        const nextRanks: Record<string, number> = { ...(cur.skillRanks ?? {}) };
+        for (const s of CLASS_META[cid].skills) {
+          if (!nextRanks[s.id] || nextRanks[s.id] < 1) nextRanks[s.id] = 1;
+        }
+        for (const adv of matchingAdv) {
+          for (const s of adv.skills) {
+            if (!nextRanks[s.id] || nextRanks[s.id] < 1) nextRanks[s.id] = 1;
+          }
+        }
+        const targetAdv =
+          cid === 'necromancer'
+            ? 'abyssal_sovereign'
+            : matchingAdv[0]?.id;
+        nextChars[cid] = {
+          ...cur,
+          level: Math.max(cur.level, 30),
+          xp: 0,
+          gold: 99999,
+          diamonds: Math.max(cur.diamonds, 9999),
+          forgeShards: 99999,
+          skillPoints: 99999,
+          skillRanks: nextRanks,
+          advancedClass: targetAdv ?? cur.advancedClass,
+          unlockedAdvanced: unlockedIds,
+        };
+      }
+      const updated: SaveRoot = { ...prev, characters: nextChars };
+      persistSaveRoot(updated);
+      const active = updated.characters[updated.activeClass];
+      engineRef.current?.syncSave(active);
+      setHud(makeInitialHud(active));
+      return updated;
+    });
+    setSettingsOpen(false);
+    sfx.playLevelUp();
   };
 
   const showSplitPortrait = isPortrait && (mode === 'battle' || mode === 'town');
@@ -665,6 +713,7 @@ export default function App() {
         onGoTitle={handleGoTitle}
         onResetHero={handleResetCurrentHero}
         onResetAll={handleResetAllData}
+        onActivateDemo={handleActivateDemoMode}
       />
 
       {/* ===== RPG OVERLAY PANELS ===== */}

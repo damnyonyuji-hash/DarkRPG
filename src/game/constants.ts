@@ -2805,6 +2805,8 @@ const SUMMON_SKILL_IDS = new Set([
   'ancient_colossus',
   'turret_volley',
   'shadow_clone',
+  'legion_eternal',
+  'abyss_cataclysm',
 ]);
 
 export function getSkillUpgradeTheme(skill: SkillDef): SkillUpgradeTheme {
@@ -3077,6 +3079,33 @@ export function getSkillRankBonusNote(skill: SkillDef, rank: number): string {
           : '';
       return `${waves} waves/side${extra}`;
     }
+    case 'legion_eternal': {
+      const cnt = effRank >= 5 ? 7 : effRank >= 4 ? 6 : effRank >= 2 ? 5 : 4;
+      const cap = effRank >= 5 ? 18 : effRank >= 4 ? 15 : effRank >= 3 ? 12 : effRank >= 2 ? 10 : 8;
+      const extra =
+        effRank >= 5
+          ? ' +2 Death Knights +Titan Golem!'
+          : effRank >= 4
+          ? ' +2 Death Knights +2 Mages'
+          : effRank >= 3
+          ? ' +Death Knight +2 Mages'
+          : effRank >= 2
+          ? ' +Shadow Mage'
+          : ' (Abyssal Guard)';
+      return `Raise ${cnt} (Cap ${cap})${extra}`;
+    }
+    case 'abyss_cataclysm': {
+      const skulls = effRank >= 5 ? 24 : effRank >= 3 ? 18 : effRank >= 2 ? 14 : 12;
+      const squad =
+        effRank >= 5
+          ? '2× Sovereign Knights + 2× Death Knights'
+          : effRank >= 4
+          ? '2× Sovereign Knights + Death Knight'
+          : effRank >= 3
+          ? 'Sovereign Knight + Death Knight + Mages'
+          : 'Sovereign Knight';
+      return `${squad} · ${skulls} void skulls`;
+    }
 
     // === CLASSIC SPECIFIC STATS + THEME MILESTONE ===
     case 'arcane_bolt':
@@ -3308,8 +3337,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Shadow Monarch',
     title: 'Sovereign of the Dead',
     desc: 'Command an army of royal violet shadow soldiers with ruthless blink-slashes and abyssal summons.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#a855f7',
     glow: '#f0abfc',
     statMult: {
@@ -3421,8 +3450,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Dragon Knight',
     title: 'Blazing Wyrm Slayer',
     desc: 'Wield molten draconic steel to scorch battlefields with crimson charges, vortexes, and meteor dives.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#ef4444',
     glow: '#fde047',
     statMult: {
@@ -3534,8 +3563,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Archmage',
     title: 'Celestial Starweaver',
     desc: 'Channel cosmic sapphire starlight with time-freezing novas, astral beams, and meteor storms.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#38bdf8',
     glow: '#fde047',
     statMult: {
@@ -3647,8 +3676,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Windstrider',
     title: 'Tempest Bowmaster',
     desc: 'Ride emerald gales to launch piercing wind arrows, hurricane volleys, and falcon storms.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#10b981',
     glow: '#a7f3d0',
     statMult: {
@@ -3760,8 +3789,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Phantom Blade',
     title: 'Crimson Night Sovereign',
     desc: 'Vanish into crimson mist to chain blink-executions, phantom slashes, and lethal marks.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#f43f5e',
     glow: '#fda4af',
     statMult: {
@@ -3873,8 +3902,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Seraphim',
     title: 'Radiant Winged Warden',
     desc: 'Channel heaven’s sanctuary with angelic hammers, radiant beams, and divine shields.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#eab308',
     glow: '#fef9c3',
     statMult: {
@@ -3986,8 +4015,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Bloodlord',
     title: 'Crimson War Tyrant',
     desc: 'Feed on carnage with massive lifesteal waves, spinning execution axes, and blood moons.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#dc2626',
     glow: '#fca5a5',
     statMult: {
@@ -4099,8 +4128,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Cyber Mech',
     title: 'Orbital Strike Vanguard',
     desc: 'Deploy railguns, plasma salvos, ion cannons, and tactical orbital nukes.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#06b6d4',
     glow: '#a5f3fc',
     statMult: {
@@ -4212,8 +4241,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Archdruid',
     title: 'Keeper of the Worldtree',
     desc: 'Awaken alpha spirit wolves, emerald world-roots, and ancient forest colossi.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#059669',
     glow: '#6ee7b7',
     statMult: {
@@ -4325,8 +4354,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Asura',
     title: 'Six-Armed Thunder Sage',
     desc: 'Unleash golden-jade chi waves, rapid multi-arm flurries, and thunder palm cataclysms.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#0891b2',
     glow: '#fde047',
     statMult: {
@@ -4438,8 +4467,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Astral Valkyrie',
     title: 'Bifrost War Maiden',
     desc: 'Soar on starlight wings casting astral javelins, Bifrost beams, and Ragnarok storms.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#a855f7',
     glow: '#fef08a',
     statMult: {
@@ -4551,8 +4580,8 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
     name: 'Solar Sovereign',
     title: 'Emperor of the Sun',
     desc: 'Command incandescent starlight flames, magma lances, and collapsing solar cores.',
-    reqLevel: 15,
-    goldCost: 1500,
+    reqLevel: 30,
+    goldCost: 12000,
     accent: '#f97316',
     glow: '#fef08a',
     statMult: {
@@ -4656,6 +4685,121 @@ export const ADVANCED_CLASSES: Record<AdvancedClassId, AdvancedClassMeta> = {
       accent: '#f97316',
       glow: '#fef08a',
       icon: 'ss_helios',
+    },
+  },
+  abyssal_sovereign: {
+    id: 'abyssal_sovereign',
+    baseClass: 'necromancer',
+    name: 'Abyssal Sovereign',
+    title: 'True Monarch of the Void',
+    desc: 'Supreme Tier-3 awakening beyond Shadow Monarch. Wields crimson-gold void scythes and commands an eternal legion.',
+    reqLevel: 30,
+    goldCost: 35000,
+    tier: 3,
+    requiresAdvancedId: 'shadow_monarch',
+    accent: '#e11d48',
+    glow: '#fde047',
+    statMult: {
+      atk: 1.62,
+      hp: 1.52,
+      mp: 1.55,
+      armor: 1.35,
+      critChance: 22,
+      critDmg: 45,
+      mpRegen: 1.5,
+    },
+    skills: [
+      {
+        id: 'abyss_rend',
+        name: 'Void Scythe Rend',
+        shortName: 'Rend',
+        desc: 'Sweeps an obsidian-crimson crescent piercing 8 foes and siphoning HP.',
+        manaCost: 0,
+        cooldown: 0.24,
+        accent: '#e11d48',
+        glow: '#fde047',
+        icon: 'sm_slash',
+        slotIndex: 0,
+        tier: 1,
+        branch: 'core',
+        maxRank: 5,
+        effectTag: 'Pierce8+HP',
+      },
+      {
+        id: 'legion_eternal',
+        name: 'Eternal Legion',
+        shortName: 'Legion',
+        desc: 'Summons elite crimson Death Knights, Mages, and soldiers (Cap grows up to 18!).',
+        manaCost: 32,
+        cooldown: 6.0,
+        accent: '#be123c',
+        glow: '#fda4af',
+        icon: 'sm_arise',
+        slotIndex: 1,
+        tier: 1,
+        branch: 'offense',
+        maxRank: 5,
+        effectTag: 'Army x4+',
+      },
+      {
+        id: 'void_step',
+        name: 'Astral Blink',
+        shortName: 'Blink',
+        desc: 'Blinks through up to 8 enemies leaving crimson void rifts and hex poison.',
+        manaCost: 24,
+        cooldown: 4.2,
+        accent: '#e11d48',
+        glow: '#fde047',
+        icon: 'sm_step',
+        slotIndex: 2,
+        tier: 2,
+        branch: 'offense',
+        maxRank: 5,
+        effectTag: 'Blink x8',
+      },
+      {
+        id: 'throne_domain',
+        name: "Monarch's Throne",
+        shortName: 'Throne',
+        desc: 'Forges sovereign armor, restores HP/MP, boosts ATK & blasts nearby foes.',
+        manaCost: 40,
+        cooldown: 10.0,
+        accent: '#f59e0b',
+        glow: '#fef08a',
+        icon: 'sm_dominion',
+        slotIndex: 3,
+        tier: 2,
+        branch: 'utility',
+        maxRank: 5,
+        effectTag: 'Shd+Aura',
+      },
+      {
+        id: 'abyss_cataclysm',
+        name: 'Abyssal Cataclysm',
+        shortName: 'Cataclysm',
+        desc: 'Calls Abyssal Sovereign Knights & fires a storm of homing void skulls.',
+        manaCost: 64,
+        cooldown: 10.5,
+        accent: '#9f1239',
+        glow: '#fde047',
+        icon: 'sm_eclipse',
+        slotIndex: 4,
+        tier: 3,
+        branch: 'offense',
+        maxRank: 5,
+        effectTag: 'Knights+Skulls',
+      },
+    ],
+    signatureFusion: {
+      id: 'fusion_abyssal_eclipse',
+      name: 'Abyssal Eclipse',
+      shortName: 'Eclipse',
+      desc: 'Summons 2 Death Knights, 4 elite soldiers, blinks through 10 foes & detonates crimson eclipse',
+      firstSkillId: 'legion_eternal',
+      secondSkillId: 'void_step',
+      accent: '#e11d48',
+      glow: '#fde047',
+      icon: 'sm_legion',
     },
   },
 };

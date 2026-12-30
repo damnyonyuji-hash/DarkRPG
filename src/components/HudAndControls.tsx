@@ -7,6 +7,7 @@ import {
   Gem,
   Hammer,
   Home,
+  Lock,
   Map,
   Menu,
   Pause,
@@ -387,20 +388,51 @@ export function MainMenuModal({
           )}
         </button>
 
+        {/* Outside Town notice */}
+        {mode !== 'town' && (
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-950/40 border border-amber-500/40 text-[10px] text-amber-200 leading-tight">
+            <Lock size={12} className="shrink-0 text-amber-300" />
+            <span>Town services &amp; hero switching are only available in Town.</span>
+          </div>
+        )}
+
         {/* All non-combat RPG menus consolidated cleanly in a 2x3 grid */}
         <div className="grid grid-cols-2 gap-2">
           {entries.map((item) => {
             const Icon = item.icon;
+            const isTownOnly =
+              item.id === 'quests' ||
+              item.id === 'smith' ||
+              item.id === 'gems' ||
+              item.id === 'shop' ||
+              item.id === 'classes';
+            const locked = isTownOnly && mode !== 'town';
             return (
               <button
                 key={item.id}
-                onClick={() => onSelectPanel(item.id)}
-                className="rpg-btn-stone min-h-[60px] px-3 py-2 rounded-lg flex items-center gap-2.5 text-left"
+                disabled={locked}
+                onClick={() => {
+                  if (!locked) onSelectPanel(item.id);
+                }}
+                className={`rpg-btn-stone min-h-[60px] px-3 py-2 rounded-lg flex items-center gap-2.5 text-left ${
+                  locked ? 'opacity-45 cursor-not-allowed' : ''
+                }`}
               >
-                <Icon size={20} className={`shrink-0 ${item.color}`} />
+                <div className="relative shrink-0">
+                  <Icon size={20} className={locked ? 'text-slate-400' : item.color} />
+                  {locked && (
+                    <span className="absolute -bottom-1 -right-1 w-3.5 h-3.5 rounded-full bg-[#0b0e18] border border-slate-500 flex items-center justify-center">
+                      <Lock size={8} className="text-amber-300" />
+                    </span>
+                  )}
+                </div>
                 <div className="min-w-0">
-                  <div className="font-pixel text-[10px] text-white truncate">{item.label}</div>
-                  <div className="text-[10px] text-slate-300 truncate">{item.desc}</div>
+                  <div className={`font-pixel text-[10px] truncate ${locked ? 'text-slate-300' : 'text-white'}`}>
+                    {item.label}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate">
+                    {locked ? 'Town only' : item.desc}
+                  </div>
                 </div>
               </button>
             );
@@ -463,6 +495,7 @@ interface SettingsModalProps {
   onGoTitle: () => void;
   onResetHero: () => void;
   onResetAll: () => void;
+  onActivateDemo: () => void;
 }
 
 export function SettingsModal({
@@ -476,8 +509,9 @@ export function SettingsModal({
   onGoTitle,
   onResetHero,
   onResetAll,
+  onActivateDemo,
 }: SettingsModalProps) {
-  const [confirmMode, setConfirmMode] = useState<'none' | 'hero' | 'all'>('none');
+  const [confirmMode, setConfirmMode] = useState<'none' | 'demo' | 'hero' | 'all'>('none');
 
   if (!open) return null;
 
@@ -557,6 +591,52 @@ export function SettingsModal({
               <div className="min-w-0">
                 <div className="font-pixel text-[10px] text-amber-200">Title Screen</div>
                 <div className="text-[10px] text-slate-300">Progress is saved automatically</div>
+              </div>
+            </button>
+          )}
+        </div>
+
+        {/* Demo Mode */}
+        <div className="pt-2 border-t border-[#343b55] space-y-2">
+          <div className="font-pixel text-[9px] text-fuchsia-300 uppercase tracking-wider px-0.5">
+            Demo &amp; Testing
+          </div>
+          {confirmMode === 'demo' ? (
+            <div className="p-3 rounded-lg bg-fuchsia-950/45 border border-fuchsia-400/80 space-y-2.5">
+              <div className="text-[11px] text-fuchsia-100 leading-snug">
+                Activate <span className="font-bold text-amber-300">Demo Mode</span> for all 12 heroes? Grants <span className="font-bold">Lv.30</span>, <span className="font-bold">99,999</span> Gold/Shards/SP, unlocks all Advanced Classes &amp; <span className="font-bold text-rose-300">Abyssal Sovereign</span>!
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  onClick={() => setConfirmMode('none')}
+                  className="rpg-btn-stone h-10 rounded-lg font-pixel text-[10px] text-slate-100"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setConfirmMode('none');
+                    onActivateDemo();
+                  }}
+                  className="h-10 rounded-lg bg-gradient-to-b from-fuchsia-600 to-purple-800 border-2 border-amber-300 font-pixel text-[10px] text-white active:scale-95"
+                >
+                  Activate Demo
+                </button>
+              </div>
+            </div>
+          ) : (
+            <button
+              onClick={() => setConfirmMode('demo')}
+              className="w-full min-h-[48px] px-3.5 py-2.5 rounded-lg bg-gradient-to-r from-[#261136] to-[#1e1233] border border-fuchsia-400/70 hover:border-amber-300 flex items-center gap-2.5 text-left active:scale-[0.98] transition-transform"
+            >
+              <Sparkles size={18} className="text-amber-300 shrink-0" />
+              <div className="min-w-0">
+                <div className="font-pixel text-[10px] text-amber-200 truncate">
+                  Demo Mode (Unlock All)
+                </div>
+                <div className="text-[10px] text-slate-300 truncate">
+                  Lv.30 · 99,999 Gold/Shards/SP · All Classes
+                </div>
               </div>
             </button>
           )}

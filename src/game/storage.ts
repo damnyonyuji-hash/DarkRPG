@@ -75,6 +75,15 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
       ? advId
       : undefined;
 
+  const rawUnlockedAdv = Array.isArray(existing.unlockedAdvanced) ? existing.unlockedAdvanced : [];
+  const unlockedAdvSet = new Set<AdvancedClassId>();
+  for (const id of rawUnlockedAdv) {
+    const meta = ADVANCED_CLASSES[id as AdvancedClassId];
+    if (meta && meta.baseClass === cls) unlockedAdvSet.add(id as AdvancedClassId);
+  }
+  if (advancedClass) unlockedAdvSet.add(advancedClass);
+  const unlockedAdvanced = Array.from(unlockedAdvSet);
+
   const validTownIds = new Set<TownId>(TOWNS.map((t) => t.id));
   const currentTownId: TownId =
     existing.currentTownId && validTownIds.has(existing.currentTownId)
@@ -124,6 +133,7 @@ function normalizeCharacterSave(cls: HeroClass, existing: Partial<CharacterSave>
     skillRanks,
     equippedSkills,
     advancedClass,
+    unlockedAdvanced,
     currentTownId,
     acceptedQuests,
     claimedQuests,

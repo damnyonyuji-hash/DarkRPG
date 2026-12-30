@@ -2496,17 +2496,39 @@ export function RpgPanels({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between px-0.5">
                   <span className="font-pixel text-[10px] text-[#fde68a] flex items-center gap-1.5">
-                    <Crown size={13} className="text-amber-300" /> Advanced Classes · 12 (Lv. 15+)
+                    <Crown size={13} className="text-amber-300" /> Advanced &amp; Awakening (Lv. 30+)
                   </span>
-                  <span className="text-[10px] text-slate-400">New look &amp; 5 skills</span>
+                  <span className="text-[10px] text-slate-400">12 Adv + T3 Awakening</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-2.5">
                   {[...Object.values(ADVANCED_CLASSES)]
-                    .sort((a, b) => (a.baseClass === save.heroClass ? -1 : b.baseClass === save.heroClass ? 1 : 0))
+                    .sort((a, b) => {
+                      const aMatch = a.baseClass === save.heroClass ? 0 : 1;
+                      const bMatch = b.baseClass === save.heroClass ? 0 : 1;
+                      if (aMatch !== bMatch) return aMatch - bMatch;
+                      if (a.baseClass === b.baseClass) return (a.tier ?? 2) - (b.tier ?? 2);
+                      return 0;
+                    })
                     .map((adv) => {
                     const isBaseSelected = save.heroClass === adv.baseClass;
                     const isAwakened = isBaseSelected && getActiveAdvancedClass(save)?.id === adv.id;
+                    const isAlreadyUnlocked =
+                      isBaseSelected &&
+                      Boolean(
+                        save.unlockedAdvanced?.includes(adv.id) ||
+                          save.advancedClass === adv.id ||
+                          (adv.id === 'shadow_monarch' && save.advancedClass === 'abyssal_sovereign')
+                      );
+                    const reqAdvId = adv.requiresAdvancedId;
+                    const reqAdvMet =
+                      !reqAdvId ||
+                      isAlreadyUnlocked ||
+                      (isBaseSelected &&
+                        Boolean(
+                          save.advancedClass === reqAdvId ||
+                            save.unlockedAdvanced?.includes(reqAdvId)
+                        ));
                     const levelMet = save.level >= adv.reqLevel;
                     const canAfford = save.gold >= adv.goldCost;
                     const lvlPct = Math.min(100, Math.round((save.level / adv.reqLevel) * 100));
@@ -2545,6 +2567,11 @@ export function RpgPanels({
                                 <span className="font-pixel text-xs text-white truncate" style={{ color: adv.glow }}>
                                   {adv.name}
                                 </span>
+                                {adv.tier === 3 && (
+                                  <span className="px-1.5 py-0.5 rounded bg-rose-950/80 border border-amber-400 font-pixel text-[7px] text-amber-200">
+                                    T3 AWAKENING
+                                  </span>
+                                )}
                                 {isAwakened && (
                                   <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400 font-pixel text-[7px] text-emerald-200">
                                     ACTIVE
@@ -2552,15 +2579,25 @@ export function RpgPanels({
                                 )}
                               </div>
                               <div className="text-[10px] text-slate-300 truncate">
-                                {CLASS_META[adv.baseClass].name} · {adv.title}
+                                {adv.requiresAdvancedId
+                                  ? `${ADVANCED_CLASSES[adv.requiresAdvancedId].name} → ${adv.title}`
+                                  : `${CLASS_META[adv.baseClass].name} · ${adv.title}`}
                               </div>
                             </div>
                           </div>
 
-                          <div className="shrink-0 text-right">
+                          <div className="shrink-0 text-right space-y-1">
                             <span className="inline-block px-1.5 py-0.5 rounded bg-[#0c0f1b] border border-slate-600 font-pixel text-[8px] text-amber-200 tabular-nums">
                               Lv.{adv.reqLevel}
                             </span>
+                            {!isAwakened && !isAlreadyUnlocked && (
+                              <div className={`font-pixel text-[8px] tabular-nums ${canAfford ? 'text-emerald-300' : 'text-rose-300'}`}>
+                                {adv.goldCost.toLocaleString()}g
+                              </div>
+                            )}
+                            {!isAwakened && isAlreadyUnlocked && (
+                              <div className="font-pixel text-[8px] text-sky-300">UNLOCKED</div>
+                            )}
                           </div>
                         </div>
 
@@ -2627,6 +2664,37 @@ export function RpgPanels({
                           >
                             Revert to {CLASS_META[adv.baseClass].name} (Free)
                           </button>
+                        ) : isAlreadyUnlocked ? (
+                          <button
+                            onClick={() => {
+                              onUpdateSave((prev) => {
+                                const nextRanks = { ...(prev.skillRanks ?? {}) };
+                                for (const s of adv.skills) {
+                                  if (typeof nextRanks[s.id] !== 'number' || !Number.isFinite(nextRanks[s.id]) || nextRanks[s.id] < 1) {
+                                    nextRanks[s.id] = 1;
+                                  }
+                                }
+                                return {
+                                  ...prev,
+                                  advancedClass: adv.id,
+                                  skillRanks: nextRanks,
+                                };
+                              });
+                              sfx.playLevelUp();
+                              flashToast(`SWITCHED TO ${adv.name.toUpperCase()}!`, adv.glow);
+                            }}
+                            className="w-full h-10 rounded-lg font-pixel text-[10px] text-white border-2 active:scale-95 transition-transform flex items-center justify-center gap-1.5"
+                            style={{
+                              background: `linear-gradient(180deg, ${adv.accent}, #1e1b4b)`,
+                              borderColor: adv.glow,
+                            }}
+                          >
+                            <Crown size={14} /> Switch to {adv.name} (Free)
+                          </button>
+                        ) : !reqAdvMet && reqAdvId ? (
+                          <div className="flex items-center justify-center gap-1.5 h-9 rounded-lg bg-[#0c0f1b] border border-rose-500/40 font-pixel text-[8px] text-rose-200">
+                            <Lock size={10} className="text-rose-300" /> Awaken {ADVANCED_CLASSES[reqAdvId].name} First
+                          </div>
                         ) : !levelMet ? (
                           <div className="space-y-1">
                             <div className="flex justify-between font-pixel text-[8px] text-slate-300 tabular-nums">
@@ -2658,10 +2726,14 @@ export function RpgPanels({
                                     nextRanks[s.id] = 1;
                                   }
                                 }
+                                const nextUnlocked = Array.from(
+                                  new Set([...(prev.unlockedAdvanced ?? []), adv.id])
+                                );
                                 return {
                                   ...prev,
                                   gold: prev.gold - adv.goldCost,
                                   advancedClass: adv.id,
+                                  unlockedAdvanced: nextUnlocked,
                                   skillRanks: nextRanks,
                                 };
                               });

@@ -856,6 +856,24 @@ const ADVANCED_HERO_GRIDS: Record<AdvancedClassId, string[]> = {
     '................',
     '................',
   ],
+  abyssal_sovereign: [
+    '.y.g..gYYg..g.y.',
+    '..yYggYYYYggYy..',
+    '.kKddRRRRRRddKk.',
+    'kKddRkYYYYkRddKk',
+    'kKdRkEkkkkEkRdKk',
+    '.kKdRRRRRRRRdKk.',
+    'rRRkKGGGGGGKkRRr',
+    'rRRRkGYccYGkRRwY',
+    'rRRdKGYYYYGKdRwR',
+    'kRRdKGGGGGGKdRwR',
+    'kRddKRRRRRRKdRw.',
+    'kKddKRR..RRKdKw.',
+    '.kKKkRR..RRkK...',
+    '..kk.kY..Yk.....',
+    '.....yy..yy.....',
+    '................',
+  ],
 };
 
 const ADVANCED_HERO_PALETTES: Record<AdvancedClassId, Record<string, string>> = {
@@ -935,6 +953,20 @@ const ADVANCED_HERO_PALETTES: Record<AdvancedClassId, Record<string, string>> = 
   solar_sovereign: {
     r: '#9a3412', R: '#ea580c', f: '#c2410c', F: '#fb923c', g: '#ca8a04',
     G: '#facc15', y: '#eab308', Y: '#fef08a', c: '#ffffff', s: '#fde68a', E: '#fef08a', d: '#431407',
+  },
+  abyssal_sovereign: {
+    k: '#06030b',
+    K: '#190a24',
+    d: '#0f0618',
+    r: '#4c0519',
+    R: '#be123c',
+    g: '#b45309',
+    G: '#f59e0b',
+    y: '#ca8a04',
+    Y: '#fde047',
+    c: '#fda4af',
+    E: '#fef08a',
+    w: '#881337',
   },
 };
 

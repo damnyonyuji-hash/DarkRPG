@@ -24,7 +24,8 @@ export type AdvancedClassId =
   | 'archdruid'
   | 'asura'
   | 'astral_valkyrie'
-  | 'solar_sovereign';
+  | 'solar_sovereign'
+  | 'abyssal_sovereign';
 
 export type Difficulty = 'normal' | 'hard' | 'fatal';
 
@@ -333,6 +334,8 @@ export interface AdvancedClassMeta {
   desc: string;
   reqLevel: number;
   goldCost: number;
+  tier?: 2 | 3;
+  requiresAdvancedId?: AdvancedClassId;
   accent: string;
   glow: string;
   statMult: {
@@ -401,6 +404,7 @@ export interface CharacterSave {
   skillRanks: Record<string, number>;
   equippedSkills: string[];
   advancedClass?: AdvancedClassId;
+  unlockedAdvanced?: AdvancedClassId[];
   currentTownId?: TownId;
   acceptedQuests?: string[];
   claimedQuests?: string[];
