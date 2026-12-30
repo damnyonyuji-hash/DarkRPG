@@ -720,6 +720,7 @@ export default function App() {
       <RpgPanels
         panel={panel}
         save={activeSave}
+        allCharacters={saveRoot.characters}
         onClose={handleClosePanel}
         onUpdateSave={updateActiveSave}
         onSwitchClass={handleSwitchClass}

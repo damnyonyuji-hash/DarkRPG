@@ -8,24 +8,19 @@ import {
   Map,
   RefreshCw,
   ScrollText,
-  Shield,
   Skull,
   Sparkles,
   Store,
-  Swords,
   Trash2,
   Users,
   X,
 } from 'lucide-react';
 import {
-  ADVANCED_CLASSES,
   BIOME_META,
-  CLASS_META,
   DIFFICULTY_META,
   EQUIP_SLOTS,
   GEM_META,
   GEM_TIER_NAMES,
-  HERO_CLASSES,
   LOCATIONS,
   RARITY_META,
   RARITY_ORDER,
@@ -35,8 +30,6 @@ import {
   TOWNS,
   formatStatValue,
   gemStatValue,
-  getActiveAdvancedClass,
-  getAdvancedClassForBase,
   getQuestProgress,
   getTown,
   getTownClaimableQuestCount,
@@ -66,7 +59,6 @@ import {
   ShopGearOffer,
 } from '../game/loot';
 import { sfx } from '../game/audio';
-import { getHeroPortraitDataUrl } from '../game/sprites';
 import {
   BiomeId,
   CharacterSave,
@@ -82,12 +74,14 @@ import {
   TownId,
   TownStationId,
 } from '../game/types';
-import { EquipSlotBadge, SkillIconSvg } from './SkillIcon';
+import { EquipSlotBadge } from './SkillIcon';
 import { SkillTreePanel } from './SkillTreePanel';
+import { ClassesPanel } from './ClassesPanel';
 
 interface RpgPanelsProps {
   panel: OverlayPanel;
   save: CharacterSave;
+  allCharacters?: Record<HeroClass, CharacterSave>;
   onClose: () => void;
   onUpdateSave: (updater: (prev: CharacterSave) => CharacterSave) => void;
   onSwitchClass: (cls: HeroClass) => void;
@@ -98,6 +92,7 @@ interface RpgPanelsProps {
 export function RpgPanels({
   panel,
   save,
+  allCharacters,
   onClose,
   onUpdateSave,
   onSwitchClass,
@@ -2491,348 +2486,13 @@ export function RpgPanels({
 
           {/* ====== CLASS SWITCHER & ADVANCED CLASS AWAKENING ====== */}
           {panel === 'classes' && (
-            <div className="space-y-4">
-              {/* Advanced Class Awakening Showcase (3 Evolved Classes) */}
-              <div className="space-y-2.5">
-                <div className="flex items-center justify-between px-0.5">
-                  <span className="font-pixel text-[10px] text-[#fde68a] flex items-center gap-1.5">
-                    <Crown size={13} className="text-amber-300" /> Advanced &amp; Awakening (Lv. 30+)
-                  </span>
-                  <span className="text-[10px] text-slate-400">12 Adv + T3 Awakening</span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-2.5">
-                  {[...Object.values(ADVANCED_CLASSES)]
-                    .sort((a, b) => {
-                      const aMatch = a.baseClass === save.heroClass ? 0 : 1;
-                      const bMatch = b.baseClass === save.heroClass ? 0 : 1;
-                      if (aMatch !== bMatch) return aMatch - bMatch;
-                      if (a.baseClass === b.baseClass) return (a.tier ?? 2) - (b.tier ?? 2);
-                      return 0;
-                    })
-                    .map((adv) => {
-                    const isBaseSelected = save.heroClass === adv.baseClass;
-                    const isAwakened = isBaseSelected && getActiveAdvancedClass(save)?.id === adv.id;
-                    const isAlreadyUnlocked =
-                      isBaseSelected &&
-                      Boolean(
-                        save.unlockedAdvanced?.includes(adv.id) ||
-                          save.advancedClass === adv.id ||
-                          (adv.id === 'shadow_monarch' && save.advancedClass === 'abyssal_sovereign')
-                      );
-                    const reqAdvId = adv.requiresAdvancedId;
-                    const reqAdvMet =
-                      !reqAdvId ||
-                      isAlreadyUnlocked ||
-                      (isBaseSelected &&
-                        Boolean(
-                          save.advancedClass === reqAdvId ||
-                            save.unlockedAdvanced?.includes(reqAdvId)
-                        ));
-                    const levelMet = save.level >= adv.reqLevel;
-                    const canAfford = save.gold >= adv.goldCost;
-                    const lvlPct = Math.min(100, Math.round((save.level / adv.reqLevel) * 100));
-
-                    return (
-                      <div
-                        key={adv.id}
-                        className="rounded-xl p-3 border-2 bg-gradient-to-br from-[#141428] via-[#17192e] to-[#0f111f] space-y-2.5"
-                        style={{
-                          borderColor: isAwakened ? adv.glow : `${adv.accent}99`,
-                          boxShadow: isAwakened ? `0 0 18px ${adv.accent}55` : undefined,
-                        }}
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <div className="w-10 h-10 rounded-lg bg-[#0b0e18] border border-slate-600 overflow-hidden shrink-0">
-                              <img
-                                src={getHeroPortraitDataUrl(adv.baseClass)}
-                                alt={CLASS_META[adv.baseClass].name}
-                                className="w-full h-full pixelated"
-                              />
-                            </div>
-                            <span className="font-pixel text-xs text-amber-300 shrink-0">→</span>
-                            <div
-                              className="w-12 h-12 rounded-lg bg-[#0b0e18] border-2 overflow-hidden shrink-0"
-                              style={{ borderColor: adv.glow, boxShadow: `0 0 10px ${adv.accent}88` }}
-                            >
-                              <img
-                                src={getHeroPortraitDataUrl(adv.baseClass, adv.id)}
-                                alt={adv.name}
-                                className="w-full h-full pixelated"
-                              />
-                            </div>
-                            <div className="min-w-0">
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="font-pixel text-xs text-white truncate" style={{ color: adv.glow }}>
-                                  {adv.name}
-                                </span>
-                                {adv.tier === 3 && (
-                                  <span className="px-1.5 py-0.5 rounded bg-rose-950/80 border border-amber-400 font-pixel text-[7px] text-amber-200">
-                                    T3 AWAKENING
-                                  </span>
-                                )}
-                                {isAwakened && (
-                                  <span className="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400 font-pixel text-[7px] text-emerald-200">
-                                    ACTIVE
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-[10px] text-slate-300 truncate">
-                                {adv.requiresAdvancedId
-                                  ? `${ADVANCED_CLASSES[adv.requiresAdvancedId].name} → ${adv.title}`
-                                  : `${CLASS_META[adv.baseClass].name} · ${adv.title}`}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="shrink-0 text-right space-y-1">
-                            <span className="inline-block px-1.5 py-0.5 rounded bg-[#0c0f1b] border border-slate-600 font-pixel text-[8px] text-amber-200 tabular-nums">
-                              Lv.{adv.reqLevel}
-                            </span>
-                            {!isAwakened && !isAlreadyUnlocked && (
-                              <div className={`font-pixel text-[8px] tabular-nums ${canAfford ? 'text-emerald-300' : 'text-rose-300'}`}>
-                                {adv.goldCost.toLocaleString()}g
-                              </div>
-                            )}
-                            {!isAwakened && isAlreadyUnlocked && (
-                              <div className="font-pixel text-[8px] text-sky-300">UNLOCKED</div>
-                            )}
-                          </div>
-                        </div>
-
-                        <p className="text-[10px] text-slate-300 leading-snug">{adv.desc}</p>
-
-                        {/* Stat boost chips */}
-                        <div className="flex flex-wrap gap-1 font-pixel text-[8px] tabular-nums">
-                          <span className="px-1.5 py-0.5 rounded bg-rose-950/70 border border-rose-500/50 text-rose-200">
-                            +{Math.round((adv.statMult.atk - 1) * 100)}% ATK
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-emerald-950/70 border border-emerald-500/50 text-emerald-200">
-                            +{Math.round((adv.statMult.hp - 1) * 100)}% HP
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-sky-950/70 border border-sky-500/50 text-sky-200">
-                            +{Math.round((adv.statMult.mp - 1) * 100)}% MP
-                          </span>
-                          <span className="px-1.5 py-0.5 rounded bg-amber-950/70 border border-amber-500/50 text-amber-200">
-                            +{adv.statMult.critChance}% CRIT
-                          </span>
-                        </div>
-
-                        {/* 5 Transformed Skills Preview */}
-                        <div className="grid grid-cols-5 gap-1">
-                          {adv.skills.map((sk) => (
-                            <div
-                              key={sk.id}
-                              className="flex flex-col items-center gap-0.5 bg-[#0b0e18]/80 border border-[#2a314d] rounded-lg p-1"
-                              title={`${sk.name}: ${sk.desc}`}
-                            >
-                              <div
-                                className="w-7 h-7 rounded-full bg-[#151a2c] border flex items-center justify-center"
-                                style={{ borderColor: sk.accent }}
-                              >
-                                <div className="scale-75 pointer-events-none">
-                                  <SkillIconSvg icon={sk.icon} color={sk.glow} />
-                                </div>
-                              </div>
-                              <span className="font-pixel text-[6px] text-slate-200 truncate max-w-full leading-none">
-                                {sk.shortName}
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-
-                        {/* Action Button */}
-                        {!isBaseSelected ? (
-                          <button
-                            onClick={() => {
-                              onSwitchClass(adv.baseClass);
-                              flashToast(`Switched to ${CLASS_META[adv.baseClass].name}`, '#fde047');
-                            }}
-                            className="rpg-btn-stone w-full h-9 rounded-lg font-pixel text-[9px] text-amber-200"
-                          >
-                            Switch to {CLASS_META[adv.baseClass].name} to Awaken
-                          </button>
-                        ) : isAwakened ? (
-                          <button
-                            onClick={() => {
-                              onUpdateSave((prev) => ({ ...prev, advancedClass: undefined }));
-                              sfx.playSpell();
-                              flashToast(`Returned to ${CLASS_META[adv.baseClass].name}`, '#cbd5e1');
-                            }}
-                            className="rpg-btn-stone w-full h-9 rounded-lg font-pixel text-[9px] text-slate-200"
-                          >
-                            Revert to {CLASS_META[adv.baseClass].name} (Free)
-                          </button>
-                        ) : isAlreadyUnlocked ? (
-                          <button
-                            onClick={() => {
-                              onUpdateSave((prev) => {
-                                const nextRanks = { ...(prev.skillRanks ?? {}) };
-                                for (const s of adv.skills) {
-                                  if (typeof nextRanks[s.id] !== 'number' || !Number.isFinite(nextRanks[s.id]) || nextRanks[s.id] < 1) {
-                                    nextRanks[s.id] = 1;
-                                  }
-                                }
-                                return {
-                                  ...prev,
-                                  advancedClass: adv.id,
-                                  skillRanks: nextRanks,
-                                };
-                              });
-                              sfx.playLevelUp();
-                              flashToast(`SWITCHED TO ${adv.name.toUpperCase()}!`, adv.glow);
-                            }}
-                            className="w-full h-10 rounded-lg font-pixel text-[10px] text-white border-2 active:scale-95 transition-transform flex items-center justify-center gap-1.5"
-                            style={{
-                              background: `linear-gradient(180deg, ${adv.accent}, #1e1b4b)`,
-                              borderColor: adv.glow,
-                            }}
-                          >
-                            <Crown size={14} /> Switch to {adv.name} (Free)
-                          </button>
-                        ) : !reqAdvMet && reqAdvId ? (
-                          <div className="flex items-center justify-center gap-1.5 h-9 rounded-lg bg-[#0c0f1b] border border-rose-500/40 font-pixel text-[8px] text-rose-200">
-                            <Lock size={10} className="text-rose-300" /> Awaken {ADVANCED_CLASSES[reqAdvId].name} First
-                          </div>
-                        ) : !levelMet ? (
-                          <div className="space-y-1">
-                            <div className="flex justify-between font-pixel text-[8px] text-slate-300 tabular-nums">
-                              <span className="flex items-center gap-1">
-                                <Lock size={10} className="text-amber-300" /> Requires Lv.{adv.reqLevel}
-                              </span>
-                              <span>
-                                {save.level}/{adv.reqLevel}
-                              </span>
-                            </div>
-                            <div className="h-2 rounded-full bg-[#090b12] border border-[#2d334d] overflow-hidden">
-                              <div
-                                className="h-full transition-all"
-                                style={{ width: `${lvlPct}%`, backgroundColor: adv.accent }}
-                              />
-                            </div>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => {
-                              if (!canAfford) {
-                                flashToast(`Need ${adv.goldCost.toLocaleString()}g`, '#fb7185');
-                                return;
-                              }
-                              onUpdateSave((prev) => {
-                                const nextRanks = { ...(prev.skillRanks ?? {}) };
-                                for (const s of adv.skills) {
-                                  if (typeof nextRanks[s.id] !== 'number' || !Number.isFinite(nextRanks[s.id]) || nextRanks[s.id] < 1) {
-                                    nextRanks[s.id] = 1;
-                                  }
-                                }
-                                const nextUnlocked = Array.from(
-                                  new Set([...(prev.unlockedAdvanced ?? []), adv.id])
-                                );
-                                return {
-                                  ...prev,
-                                  gold: prev.gold - adv.goldCost,
-                                  advancedClass: adv.id,
-                                  unlockedAdvanced: nextUnlocked,
-                                  skillRanks: nextRanks,
-                                };
-                              });
-                              sfx.playLevelUp();
-                              flashToast(`AWAKENED: ${adv.name.toUpperCase()}!`, adv.glow);
-                            }}
-                            className="w-full h-10 rounded-lg font-pixel text-[10px] text-white border-2 active:scale-95 transition-transform flex items-center justify-center gap-1.5"
-                            style={{
-                              background: canAfford
-                                ? `linear-gradient(180deg, ${adv.accent}, #1e1b4b)`
-                                : '#1e293b',
-                              borderColor: canAfford ? adv.glow : '#475569',
-                              opacity: canAfford ? 1 : 0.7,
-                            }}
-                          >
-                            <Crown size={14} /> Awaken {adv.name} · {adv.goldCost.toLocaleString()}g
-                          </button>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Base 12 Hero Classes Grid */}
-              <div className="space-y-2">
-                <div className="font-pixel text-[10px] text-slate-300 px-0.5">All Base Classes (12)</div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  {HERO_CLASSES.map((cid) => {
-                    const meta = CLASS_META[cid];
-                    const isActive = save.heroClass === cid;
-                    const activeAdv = isActive ? getActiveAdvancedClass(save) : null;
-                    const hasAdv = getAdvancedClassForBase(cid);
-                    return (
-                      <button
-                        key={cid}
-                        onClick={() => {
-                          onSwitchClass(cid);
-                          onClose();
-                        }}
-                        className={`p-3 rounded-lg border-2 text-left transition-all ${
-                          isActive ? 'bg-[#221d38] border-amber-400' : 'bg-[#121626] border-[#313852] hover:border-slate-400'
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div
-                            className="w-12 h-12 rounded bg-[#0c0e17] border overflow-hidden shrink-0"
-                            style={{ borderColor: activeAdv ? activeAdv.glow : '#d9770699' }}
-                          >
-                            <img
-                              src={getHeroPortraitDataUrl(cid, activeAdv?.id)}
-                              alt={activeAdv ? activeAdv.name : meta.name}
-                              className="w-full h-full pixelated"
-                            />
-                          </div>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="font-pixel text-sm text-amber-200">
-                                {activeAdv ? activeAdv.name : meta.name}
-                              </span>
-                              {isActive && <span className="text-[9px] font-pixel text-emerald-400">ACTIVE</span>}
-                              {!activeAdv && hasAdv && (
-                                <span
-                                  className="text-[7px] font-pixel px-1 py-0.5 rounded border"
-                                  style={{ borderColor: hasAdv.accent, color: hasAdv.glow }}
-                                >
-                                  EVOLVE
-                                </span>
-                              )}
-                            </div>
-                            <div className="text-[11px] text-slate-300">
-                              {activeAdv ? `${meta.name} · ${activeAdv.title}` : meta.role}
-                            </div>
-                          </div>
-                        </div>
-                        <div className="text-[10px] text-emerald-300 mt-2 flex items-center gap-1">
-                          <Swords size={11} /> {meta.strength}
-                        </div>
-                        <div className="text-[10px] text-rose-300 mt-0.5 flex items-center gap-1">
-                          <Shield size={11} /> {meta.weakness}
-                        </div>
-                        <div className="flex gap-1.5 mt-2">
-                          {(activeAdv ? activeAdv.skills : meta.skills.filter((sk) => sk.slotIndex >= 0)).map((sk) => (
-                            <div
-                              key={sk.id}
-                              className="w-8 h-8 rounded-full bg-[#0b0e18] border flex items-center justify-center"
-                              style={{ borderColor: sk.accent }}
-                              title={sk.name}
-                            >
-                              <SkillIconSvg icon={sk.icon} color={sk.glow} />
-                            </div>
-                          ))}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
+            <ClassesPanel
+              save={save}
+              allCharacters={allCharacters}
+              onSwitchClass={onSwitchClass}
+              onUpdateSave={onUpdateSave}
+              onFlashToast={flashToast}
+            />
           )}
         </div>
       </div>
