@@ -1,5 +1,13 @@
 import { useState } from 'react';
-import { ArrowDown, ArrowLeftRight, BookOpen, Lock, RotateCcw, Sparkles } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowLeftRight,
+  BookOpen,
+  Check,
+  Lock,
+  RotateCcw,
+  Sparkles,
+} from 'lucide-react';
 import { sfx } from '../game/audio';
 import {
   CLASS_META,
@@ -28,6 +36,8 @@ interface SkillTreePanelProps {
   onToast: (msg: string, color?: string) => void;
 }
 
+type SkillTab = 'skills' | 'books' | 'fusion';
+
 const SLOT_LABELS = ['Basic', 'S1', 'S2', 'S3', 'Ult'];
 const BRANCH_COLOR: Record<SkillDef['branch'], string> = {
   core: '#38bdf8',
@@ -35,9 +45,19 @@ const BRANCH_COLOR: Record<SkillDef['branch'], string> = {
   utility: '#4ade80',
 };
 
+const UPGRADE_COSTS = [
+  { label: 'R1 → R2', sp: getSkillUpgradeCost(1) },
+  { label: 'R2 → R3', sp: getSkillUpgradeCost(2) },
+  { label: 'R3 → R4', sp: getSkillUpgradeCost(3) },
+  { label: 'R4 → R5', sp: getSkillUpgradeCost(4) },
+];
+
 export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelProps) {
+  const [tab, setTab] = useState<SkillTab>('skills');
   const [targetSlot, setTargetSlot] = useState<number>(1);
   const [recentUpId, setRecentUpId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
   const activeAdv = getActiveAdvancedClass(save);
   const meta = CLASS_META[save.heroClass];
   const skills = activeAdv ? activeAdv.skills : meta.skills;
@@ -59,6 +79,13 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     if (typeof val === 'number' && Number.isFinite(val)) return val;
     return activeAdv ? 1 : 0;
   };
+
+  const defaultRanksForReset = getDefaultSkillRanks(save.heroClass);
+  const totalInvested = skills.reduce((sum, s) => {
+    const base = activeAdv ? 1 : (defaultRanksForReset[s.id] ?? 0);
+    const cur = rankFor(s.id);
+    return sum + getSkillTotalInvested(base, cur);
+  }, 0);
 
   const bookCounts = save.skillBooks ?? {};
   const totalBooksOwned = RARITY_ORDER.reduce((sum, r) => sum + Math.max(0, bookCounts[r] ?? 0), 0);
@@ -82,12 +109,13 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     });
     if (rarity === 'legendary' || rarity === 'unique' || rarity === 'epic') sfx.playLevelUp();
     else sfx.playSpell();
-    onToast(`Read ${metaBook.name} → +${metaBook.sp} SP!`, RARITY_META[rarity].color);
+    onToast(`Read ${metaBook.name} → +${metaBook.sp} SP`, RARITY_META[rarity].color);
   };
 
   const handleReadAllBooks = () => {
     if (totalBooksOwned <= 0) return;
     const gained = totalBooksSp;
+    const count = totalBooksOwned;
     onUpdateSave((prev) => {
       const prevBooks = prev.skillBooks ?? {};
       const sumSp = RARITY_ORDER.reduce(
@@ -102,7 +130,7 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
       };
     });
     sfx.playLevelUp();
-    onToast(`Read ${totalBooksOwned} Book(s) → +${gained} SP!`, '#38bdf8');
+    onToast(`Read ${count} book(s) → +${gained} SP`, '#38bdf8');
   };
 
   const canUnlockSkill = (sk: SkillDef): boolean => {
@@ -127,13 +155,14 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     }
     const cost = getSkillUpgradeCost(rank);
     if (sp < cost) {
-      onToast(`Need ${cost} SP — read Skill Books from Map or Shop!`, '#fb7185');
+      onToast(`Need ${cost} SP — read Skill Books first`, '#fb7185');
       return;
     }
 
     onUpdateSave((prev) => {
       const prevRanks = { ...getDefaultSkillRanks(prev.heroClass), ...(prev.skillRanks ?? {}) };
       const advActive = getActiveAdvancedClass(prev);
+      if (!advActive && sk.requires && (prevRanks[sk.requires] ?? 0) <= 0) return prev;
       const curRank =
         typeof prevRanks[sk.id] === 'number' && Number.isFinite(prevRanks[sk.id])
           ? prevRanks[sk.id]
@@ -151,27 +180,23 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     });
 
     setRecentUpId(sk.id);
-    setTimeout(() => setRecentUpId((id) => (id === sk.id ? null : id)), 900);
+    setTimeout(() => setRecentUpId((id) => (id === sk.id ? null : id)), 700);
 
+    sfx.playLevelUp();
     if (rank === 0) {
-      sfx.playLevelUp();
-      onToast(`Unlocked ${sk.name} (-${cost} SP)!`, sk.glow);
+      onToast(`Unlocked ${sk.name} (-${cost} SP)`, sk.glow);
     } else {
       const nextPow = Math.round(getSkillRankMultiplier(rank + 1) * 100);
       const nextCd = getSkillRankCooldown(sk.cooldown, rank + 1);
-      sfx.playLevelUp();
-      onToast(`${sk.name} → R${rank + 1} (${nextPow}% PWR · ${nextCd}s CD · NEW EFFECT!)`, sk.glow);
+      onToast(`${sk.name} → R${rank + 1} (${nextPow}% · ${nextCd}s CD)`, sk.glow);
     }
   };
 
   const handleEquip = (sk: SkillDef) => {
-    if (activeAdv) {
-      onToast(`All 5 ${activeAdv.name} skills are equipped!`, activeAdv.glow);
-      return;
-    }
+    if (activeAdv) return;
     const rank = ranks[sk.id] ?? 0;
     if (rank <= 0) {
-      onToast('Unlock this skill first!', '#fbbf24');
+      onToast('Unlock this skill first', '#fbbf24');
       return;
     }
 
@@ -180,7 +205,6 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
       const existingSlot = current.indexOf(sk.id);
       if (existingSlot === targetSlot) return prev;
       if (existingSlot >= 0) {
-        // Swap cleanly so no duplicates appear across battle slots
         const displaced = current[targetSlot];
         current[targetSlot] = sk.id;
         current[existingSlot] = displaced;
@@ -198,21 +222,22 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
   };
 
   const handleReset = () => {
-    const defaultRanks = getDefaultSkillRanks(save.heroClass);
-    const invested = skills.reduce((sum, s) => {
-      const base = activeAdv ? 1 : (defaultRanks[s.id] ?? 0);
-      const cur = rankFor(s.id);
-      return sum + getSkillTotalInvested(base, cur);
-    }, 0);
-    if (invested <= 0) {
-      onToast('Nothing to reset', '#94a3b8');
+    if (totalInvested <= 0) {
+      onToast('No SP invested yet', '#94a3b8');
       return;
     }
     if (save.gold < resetCost) {
-      onToast(`Need ${resetCost}g to reset`, '#fb7185');
+      onToast(`Need ${resetCost.toLocaleString()}g to reset`, '#fb7185');
+      return;
+    }
+    if (!confirmReset) {
+      setConfirmReset(true);
+      setTimeout(() => setConfirmReset(false), 3500);
+      onToast(`Tap Reset again to refund ${totalInvested} SP`, '#fbbf24');
       return;
     }
 
+    setConfirmReset(false);
     onUpdateSave((prev) => {
       const advActive = getActiveAdvancedClass(prev);
       const defRanks = getDefaultSkillRanks(prev.heroClass);
@@ -247,26 +272,25 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
     });
 
     sfx.playSpell();
-    onToast(`Refunded +${invested} SP!`, '#38bdf8');
+    onToast(`Refunded +${totalInvested} SP`, '#38bdf8');
   };
 
-  const tiers: { tier: 1 | 2 | 3; title: string; subtitle: string }[] = [
-    { tier: 1, title: 'Tier I · Core', subtitle: 'Starter foundation' },
-    { tier: 2, title: 'Tier II · Mastery', subtitle: 'Branching combat skills' },
-    { tier: 3, title: 'Tier III · Ultimate', subtitle: 'Signature finishers' },
+  const tiers: { tier: 1 | 2 | 3; title: string }[] = [
+    { tier: 1, title: 'Tier I · Core' },
+    { tier: 2, title: 'Tier II · Mastery' },
+    { tier: 3, title: 'Tier III · Ultimate' },
   ];
+
+  const canAffordReset = totalInvested > 0 && save.gold >= resetCost;
 
   return (
     <div className="space-y-3">
-      {/* Top Class + SP Summary */}
-      <div
-        className="flex items-center justify-between gap-2 bg-[#0d101b] border rounded-xl p-2.5"
-        style={{ borderColor: activeAdv ? activeAdv.accent : '#343c59' }}
-      >
+      {/* Compact Hero + SP Summary Header */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5 pb-3 border-b border-[#2b324a]">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className="w-10 h-10 rounded-lg bg-[#090b12] border overflow-hidden shrink-0"
-            style={{ borderColor: activeAdv ? activeAdv.glow : '#fbbf24cc' }}
+            className="w-11 h-11 rounded-lg bg-[#090b12] border-2 overflow-hidden shrink-0"
+            style={{ borderColor: activeAdv ? activeAdv.glow : '#fbbf24aa' }}
           >
             <img
               src={getHeroPortraitDataUrl(save.heroClass, activeAdv?.id)}
@@ -274,394 +298,599 @@ export function SkillTreePanel({ save, onUpdateSave, onToast }: SkillTreePanelPr
               className="w-full h-full pixelated"
             />
           </div>
-          <div className="min-w-0">
-            <div className="font-pixel text-[11px] truncate" style={{ color: activeAdv ? activeAdv.glow : '#fde68a' }}>
-              {activeAdv ? `${activeAdv.name} Kit` : `${meta.name} Tree`}
+          <div className="min-w-0 space-y-0.5">
+            <div
+              className="font-pixel text-xs sm:text-sm truncate"
+              style={{ color: activeAdv ? activeAdv.glow : '#fde68a' }}
+            >
+              {activeAdv ? activeAdv.name : meta.name}
             </div>
-            <div className="text-[10px] text-slate-300 tabular-nums">
-              {activeAdv && <span style={{ color: activeAdv.glow }}>Awakened · </span>}
-              SP: <span className={sp > 0 ? 'text-sky-300 font-bold' : 'text-slate-400'}>{sp}</span> · Lv.{save.level}
+            <div className="text-[11px] text-slate-400 flex items-center gap-1.5 flex-wrap tabular-nums">
+              <span>
+                SP{' '}
+                <strong className={sp > 0 ? 'text-sky-300' : 'text-slate-300'}>
+                  {sp.toLocaleString()}
+                </strong>
+              </span>
+              <span aria-hidden="true">·</span>
+              <span>Lv.{save.level}</span>
+              {activeAdv && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span style={{ color: activeAdv.glow }}>
+                    {activeAdv.tier === 3 ? 'Tier 3 Kit' : 'Tier 2 Kit'}
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
 
         <button
           onClick={handleReset}
-          className="rpg-btn-stone h-9 px-2.5 rounded-lg flex items-center gap-1.5 font-pixel text-[9px] text-slate-200 shrink-0"
+          disabled={!canAffordReset}
+          className={`h-9 px-3 rounded-lg flex items-center gap-1.5 font-pixel text-[9px] shrink-0 border transition-colors ${
+            confirmReset
+              ? 'bg-rose-900/80 border-rose-400 text-rose-100'
+              : canAffordReset
+              ? 'rpg-btn-stone border-[#424b6b] text-slate-200 hover:border-amber-300/70'
+              : 'bg-[#0e121e] border-[#262d42] text-slate-500 cursor-not-allowed'
+          }`}
         >
           <RotateCcw size={12} />
-          <span className="tabular-nums">{resetCost}g</span>
+          <span className="tabular-nums">
+            {confirmReset ? 'Confirm Reset' : `Reset · ${resetCost.toLocaleString()}g`}
+          </span>
         </button>
       </div>
 
-      {/* Tiered Skill Book Shelf (Primary Source of SP — works for BOTH Base & Advanced Class!) */}
-      <div className="bg-[#111525] border border-sky-500/40 rounded-xl p-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <BookOpen size={13} className="text-sky-300 shrink-0" />
-              <span className="font-pixel text-[9px] text-sky-200 truncate">
-                Skill Books · Upgrades: 5 / 15 / 25 / 50 SP
+      {/* Segmented View Tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#0b0e18] border border-[#2b324a]">
+          <button
+            onClick={() => setTab('skills')}
+            className={`px-3 py-1.5 rounded-md font-pixel text-[9px] sm:text-[10px] whitespace-nowrap shrink-0 transition-colors ${
+              tab === 'skills'
+                ? 'bg-[#28203f] text-[#fde68a] border border-amber-400/60'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Skills ({skills.length})
+          </button>
+          <button
+            onClick={() => setTab('books')}
+            className={`px-3 py-1.5 rounded-md font-pixel text-[9px] sm:text-[10px] whitespace-nowrap shrink-0 transition-colors ${
+              tab === 'books'
+                ? 'bg-[#28203f] text-[#fde68a] border border-amber-400/60'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Books{totalBooksOwned > 0 ? ` (${totalBooksOwned})` : ''}
+          </button>
+          <button
+            onClick={() => setTab('fusion')}
+            className={`px-3 py-1.5 rounded-md font-pixel text-[9px] sm:text-[10px] whitespace-nowrap shrink-0 transition-colors ${
+              tab === 'fusion'
+                ? 'bg-[#28203f] text-[#fde68a] border border-amber-400/60'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            Fusion
+          </button>
+        </div>
+
+        <span className="text-[10px] text-slate-400 tabular-nums whitespace-nowrap">
+          Invested <strong className="text-slate-200">{totalInvested.toLocaleString()}</strong> SP
+        </span>
+      </div>
+
+      {/* ====== SKILLS TAB ====== */}
+      {tab === 'skills' && (
+        <div className="space-y-3">
+          {/* Quiet 1-line banner only when unread Skill Books exist */}
+          {totalBooksOwned > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-sky-950/35 border border-sky-500/45">
+              <div className="flex items-center gap-2 text-[11px] text-sky-200 tabular-nums">
+                <BookOpen size={14} className="text-sky-300 shrink-0" />
+                <span>
+                  <strong>{totalBooksOwned}</strong> unread Skill Book(s) worth{' '}
+                  <strong className="text-white">+{totalBooksSp.toLocaleString()} SP</strong>
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setTab('books')}
+                  className="text-[10px] font-medium text-sky-300 hover:text-sky-200 whitespace-nowrap"
+                >
+                  Open Shelf
+                </button>
+                <button
+                  onClick={handleReadAllBooks}
+                  className="px-2.5 h-7 rounded-md bg-sky-600 hover:bg-sky-500 border border-sky-300 font-pixel text-[8px] text-white whitespace-nowrap active:scale-95 transition-transform"
+                >
+                  Read All
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Equipped 5-Slot Bar */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2 px-0.5 text-[10px]">
+              <span className="text-slate-300 font-medium flex items-center gap-1.5">
+                <ArrowLeftRight size={11} className="text-amber-300" />
+                {activeAdv ? 'Active 5-Skill Kit (All Equipped)' : 'Active Slots (Tap slot to assign)'}
               </span>
+              {!activeAdv && (
+                <span className="text-slate-400">
+                  Target: <strong className="text-amber-300">{SLOT_LABELS[targetSlot]}</strong>
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-5 gap-1.5">
+              {equipped.map((sk, idx) => {
+                const selected = !activeAdv && targetSlot === idx;
+                const rk = Math.max(1, rankFor(sk.id));
+                return (
+                  <button
+                    key={`${idx}_${sk.id}`}
+                    onClick={() => !activeAdv && setTargetSlot(idx)}
+                    disabled={Boolean(activeAdv)}
+                    className={`relative rounded-xl px-1.5 py-2 flex flex-col items-center justify-center gap-1 border transition-colors ${
+                      selected
+                        ? 'bg-[#261f3d] border-amber-300'
+                        : activeAdv
+                        ? 'bg-[#101423] border-[#2e3652] cursor-default'
+                        : 'bg-[#101423] border-[#2e3652] hover:border-slate-400'
+                    }`}
+                  >
+                    <span className="text-[9px] text-slate-400 leading-none">
+                      {SLOT_LABELS[idx]}
+                    </span>
+                    <div
+                      className="w-9 h-9 rounded-full bg-[#151a2c] border flex items-center justify-center"
+                      style={{ borderColor: sk.accent }}
+                    >
+                      <SkillIconSvg icon={sk.icon} color={sk.glow} />
+                    </div>
+                    <span className="font-pixel text-[8px] text-slate-100 truncate max-w-full leading-none">
+                      {sk.shortName}
+                    </span>
+                    <span className="absolute top-1 right-1.5 text-[9px] font-semibold text-amber-300 tabular-nums">
+                      R{rk}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Skill Cards grouped cleanly by Tier */}
+          <div className="space-y-3">
+            {tiers.map((t, tIdx) => {
+              const tierSkills = skills.filter((s) => s.tier === t.tier);
+              if (tierSkills.length === 0) return null;
+              return (
+                <div key={t.tier} className="space-y-2">
+                  {tIdx > 0 && (
+                    <div className="flex items-center gap-2 pt-1 text-[#5b658a]">
+                      <div className="h-px flex-1 bg-[#28304a]" />
+                      <ArrowDown size={12} className="text-amber-400/60" />
+                      <div className="h-px flex-1 bg-[#28304a]" />
+                    </div>
+                  )}
+
+                  <div className="flex items-baseline justify-between px-0.5">
+                    <span className="font-pixel text-[10px] text-[#fde68a]">{t.title}</span>
+                    <span className="text-[10px] text-slate-400 tabular-nums">
+                      {tierSkills.length} skill{tierSkills.length > 1 ? 's' : ''}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {tierSkills.map((sk) => {
+                      const rank = rankFor(sk.id);
+                      const unlocked = Boolean(activeAdv) || rank > 0;
+                      const parentSkill = sk.requires
+                        ? skills.find((s) => s.id === sk.requires)
+                        : undefined;
+                      const prereqMet =
+                        Boolean(activeAdv) || !sk.requires || (ranks[sk.requires] ?? 0) > 0;
+                      const equippedIdx = equipped.findIndex((e) => e.id === sk.id);
+                      const upgradeable = canUnlockSkill(sk);
+                      const effRank = Math.max(1, rank);
+                      const isMax = rank >= sk.maxRank;
+                      const curMultPct = Math.round(getSkillRankMultiplier(effRank) * 100);
+                      const nextMultPct = Math.round(
+                        getSkillRankMultiplier(Math.min(sk.maxRank, effRank + 1)) * 100
+                      );
+                      const curCd = getSkillRankCooldown(sk.cooldown, effRank);
+                      const nextCd = getSkillRankCooldown(
+                        sk.cooldown,
+                        Math.min(sk.maxRank, effRank + 1)
+                      );
+                      const isBasic =
+                        sk.slotIndex === 0 || (sk.manaCost === 0 && sk.cooldown <= 0.6);
+                      const rankNote = getSkillRankBonusNote(sk, effRank);
+                      const nextNote =
+                        unlocked && !isMax ? getSkillRankBonusNote(sk, effRank + 1) : '';
+                      const noteChanges = Boolean(nextNote && nextNote !== rankNote);
+                      const upgradeCost = getSkillUpgradeCost(rank);
+                      const justUp = recentUpId === sk.id;
+
+                      return (
+                        <div
+                          key={sk.id}
+                          className={`rounded-xl border p-3 flex flex-col justify-between gap-2.5 transition-all ${
+                            justUp
+                              ? 'bg-[#232948] border-amber-300'
+                              : equippedIdx >= 0
+                              ? 'bg-[#171a2f] border-amber-400/55'
+                              : unlocked
+                              ? 'bg-[#121626] border-[#333c59]'
+                              : prereqMet
+                              ? 'bg-[#0f1320] border-[#293148]'
+                              : 'bg-[#0b0e18] border-[#22283d] opacity-75'
+                          }`}
+                        >
+                          {/* Header + Desc */}
+                          <div className="flex items-start gap-2.5">
+                            <div
+                              className="relative w-11 h-11 rounded-full bg-[#090c14] border-2 flex items-center justify-center shrink-0"
+                              style={{ borderColor: unlocked ? sk.accent : '#334155' }}
+                            >
+                              <div className={unlocked ? '' : 'opacity-45'}>
+                                <SkillIconSvg
+                                  icon={sk.icon}
+                                  color={unlocked ? sk.glow : '#94a3b8'}
+                                />
+                              </div>
+                              {!unlocked && (
+                                <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#1e293b] border border-slate-500 flex items-center justify-center">
+                                  <Lock size={9} className="text-slate-300" />
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <div className="flex items-baseline justify-between gap-2">
+                                <span className="font-pixel text-[10px] text-white truncate">
+                                  {sk.name}
+                                </span>
+                                {equippedIdx >= 0 && (
+                                  <span className="text-[9px] font-medium text-amber-300 shrink-0">
+                                    {SLOT_LABELS[equippedIdx]}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="flex items-center flex-wrap gap-x-1.5 text-[10px] tabular-nums">
+                                <span
+                                  style={{ color: BRANCH_COLOR[sk.branch] }}
+                                  className="font-medium"
+                                >
+                                  {sk.effectTag}
+                                </span>
+                                <span className="text-slate-600">·</span>
+                                <span className="text-sky-300">
+                                  {sk.manaCost > 0 ? `${sk.manaCost} MP` : '0 MP'}
+                                </span>
+                                <span className="text-slate-600">·</span>
+                                <span className="text-slate-300">
+                                  {isBasic ? `${sk.cooldown}s` : `${curCd}s`}
+                                  {!isBasic && unlocked && !isMax && nextCd < curCd && (
+                                    <span className="text-emerald-400"> → {nextCd}s</span>
+                                  )}
+                                </span>
+                              </div>
+                              <p className="text-[11px] text-slate-300 leading-snug pt-0.5">
+                                {sk.desc}
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Clean hairline rank progression row (no nested card box) */}
+                          <div className="pt-2 border-t border-[#262d45] space-y-1">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5">
+                                <div className="flex items-center gap-1">
+                                  {Array.from({ length: sk.maxRank }).map((_, i) => (
+                                    <span
+                                      key={i}
+                                      className="w-2.5 h-2.5 rounded-full border"
+                                      style={{
+                                        backgroundColor: i < rank ? sk.accent : '#090c14',
+                                        borderColor: i < rank ? sk.glow : '#3a425e',
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                                <span className="text-[10px] text-slate-400 tabular-nums">
+                                  {rank > 0
+                                    ? `R${rank}/${sk.maxRank}`
+                                    : parentSkill && !prereqMet
+                                    ? `Need ${parentSkill.shortName}`
+                                    : 'Locked'}
+                                </span>
+                              </div>
+
+                              <span className="text-[10px] tabular-nums font-medium">
+                                {unlocked && !isMax ? (
+                                  <>
+                                    <span className="text-amber-200">{curMultPct}%</span>
+                                    <span className="text-emerald-400"> → {nextMultPct}%</span>
+                                  </>
+                                ) : isMax ? (
+                                  <span className="text-amber-300">MAX {curMultPct}%</span>
+                                ) : (
+                                  <span className="text-slate-400">{curMultPct}%</span>
+                                )}
+                              </span>
+                            </div>
+
+                            <div className="text-[10px] text-sky-200/90 leading-snug">
+                              {noteChanges ? `${rankNote} → ${nextNote}` : rankNote}
+                            </div>
+                          </div>
+
+                          {/* Action Buttons */}
+                          {activeAdv ? (
+                            <button
+                              onClick={() => handleUpgrade(sk)}
+                              disabled={!upgradeable}
+                              className={`w-full h-9 rounded-lg font-pixel text-[9px] flex items-center justify-center gap-1.5 border transition-colors ${
+                                isMax
+                                  ? 'bg-[#1a1829] border-amber-400/40 text-amber-300 cursor-default'
+                                  : upgradeable
+                                  ? 'bg-gradient-to-b from-sky-600 to-sky-800 border-sky-300 text-white active:scale-[0.98]'
+                                  : 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
+                              }`}
+                            >
+                              {isMax ? (
+                                <>
+                                  <Check size={12} /> Max Rank
+                                </>
+                              ) : (
+                                <>
+                                  <Sparkles size={11} /> Upgrade R{rank + 1} · {upgradeCost} SP
+                                </>
+                              )}
+                            </button>
+                          ) : (
+                            <div className="grid grid-cols-2 gap-1.5">
+                              <button
+                                onClick={() => handleUpgrade(sk)}
+                                disabled={!upgradeable}
+                                className={`h-9 rounded-lg font-pixel text-[8px] flex items-center justify-center gap-1 border transition-colors ${
+                                  isMax
+                                    ? 'bg-[#1a1829] border-amber-400/40 text-amber-300 cursor-default'
+                                    : upgradeable
+                                    ? unlocked
+                                      ? 'bg-gradient-to-b from-sky-600 to-sky-800 border-sky-300 text-white active:scale-[0.98]'
+                                      : 'bg-gradient-to-b from-emerald-600 to-emerald-800 border-emerald-300 text-white active:scale-[0.98]'
+                                    : 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
+                                }`}
+                              >
+                                <Sparkles size={10} />
+                                {isMax
+                                  ? 'MAX'
+                                  : unlocked
+                                  ? `R${rank + 1} · ${upgradeCost} SP`
+                                  : `Unlock · ${upgradeCost} SP`}
+                              </button>
+
+                              <button
+                                onClick={() => handleEquip(sk)}
+                                disabled={!unlocked || equippedIdx === targetSlot}
+                                className={`h-9 rounded-lg font-pixel text-[9px] flex items-center justify-center gap-1 border transition-colors ${
+                                  !unlocked
+                                    ? 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
+                                    : equippedIdx === targetSlot
+                                    ? 'bg-[#2a2210] border-amber-400/60 text-amber-300 cursor-default'
+                                    : 'rpg-btn-stone border-amber-400/70 text-amber-100'
+                                }`}
+                              >
+                                {equippedIdx === targetSlot ? (
+                                  <>
+                                    <Check size={11} /> Equipped
+                                  </>
+                                ) : (
+                                  `Assign ${SLOT_LABELS[targetSlot]}`
+                                )}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* ====== BOOKS TAB ====== */}
+      {tab === 'books' && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-[#111525] border border-sky-500/35">
+            <div className="space-y-0.5">
+              <div className="font-pixel text-[10px] text-sky-200 flex items-center gap-1.5">
+                <BookOpen size={13} className="text-sky-300" /> Skill Book Library
+              </div>
+              <div className="text-[11px] text-slate-400">
+                Read books to earn SP for both Base and Awakened skills.
+              </div>
             </div>
             {totalBooksOwned > 0 && (
               <button
                 onClick={handleReadAllBooks}
-                className="px-2.5 h-7 rounded-md bg-gradient-to-b from-sky-500 to-sky-700 border border-sky-300 font-pixel text-[8px] text-white shrink-0 active:scale-95"
+                className="px-3 h-9 rounded-lg bg-gradient-to-b from-sky-500 to-sky-700 border border-sky-300 font-pixel text-[9px] text-white whitespace-nowrap active:scale-[0.98]"
               >
-                Read All (+{totalBooksSp})
+                Read All (+{totalBooksSp.toLocaleString()} SP)
               </button>
             )}
           </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
             {RARITY_ORDER.map((r) => {
               const b = SKILL_BOOK_META[r];
               const rm = RARITY_META[r];
               const qty = Math.max(0, bookCounts[r] ?? 0);
               return (
-                <button
+                <div
                   key={r}
-                  onClick={() => handleReadBook(r)}
-                  disabled={qty <= 0}
-                  className={`rounded-lg border p-1.5 text-center transition-all flex flex-col items-center justify-center gap-0.5 ${
-                    qty > 0
-                      ? 'bg-[#171e35] hover:brightness-110 active:scale-95 cursor-pointer'
-                      : 'bg-[#0b0e18] border-[#252b40] opacity-55 cursor-default'
+                  className={`rounded-xl border p-3 flex flex-col justify-between gap-2.5 ${
+                    qty > 0 ? 'bg-[#151b30]' : 'bg-[#0e121e] opacity-65'
                   }`}
-                  style={{ borderColor: qty > 0 ? rm.color : '#252b40' }}
+                  style={{ borderColor: qty > 0 ? rm.color : '#262d42' }}
                 >
-                  <span className="font-pixel text-[8px] truncate max-w-full" style={{ color: rm.color }}>
-                    {b.shortName}
-                  </span>
-                  <span className="text-[9px] font-bold text-sky-200 tabular-nums">+{b.sp} SP</span>
-                  <span className="text-[8px] text-slate-400 tabular-nums">x{qty}</span>
-                </button>
+                  <div className="space-y-0.5">
+                    <div className="flex items-baseline justify-between gap-1">
+                      <span
+                        className="font-pixel text-[10px] truncate"
+                        style={{ color: rm.color }}
+                      >
+                        {b.name}
+                      </span>
+                      <span className="text-[10px] text-slate-300 tabular-nums shrink-0">
+                        x{qty}
+                      </span>
+                    </div>
+                    <div className="text-[11px] font-semibold text-sky-300 tabular-nums">
+                      +{b.sp} SP per book
+                    </div>
+                  </div>
+                  <button
+                    onClick={() => handleReadBook(r)}
+                    disabled={qty <= 0}
+                    className={`w-full h-8 rounded-lg font-pixel text-[9px] border transition-colors ${
+                      qty > 0
+                        ? 'bg-[#1c2846] border-sky-400/70 text-sky-100 hover:bg-sky-700/60 active:scale-[0.98]'
+                        : 'bg-[#0b0e18] border-[#252c40] text-slate-500 cursor-not-allowed'
+                    }`}
+                  >
+                    {qty > 0 ? 'Read 1' : 'None'}
+                  </button>
+                </div>
               );
             })}
           </div>
-          {totalBooksOwned === 0 && (
-            <div className="text-[9px] text-slate-400 text-center">
-              Find Skill Books from Mini-Bosses / Bosses or buy in the Shop (Books tab).
+
+          <div className="rounded-xl bg-[#0e121e] border border-[#28304a] p-3 space-y-2">
+            <div className="text-[10px] font-medium text-slate-300">
+              Upgrade Cost per Rank
             </div>
-          )}
-        </div>
-
-      {/* Equipped 5-Slot Combat Loadout Strip */}
-      <div className="bg-[#101424] border border-[#4a3e23] rounded-xl p-2.5 space-y-2">
-        <div className="flex items-center justify-between gap-2 px-0.5">
-          <span className="font-pixel text-[9px] text-[#fde68a] flex items-center gap-1">
-            <ArrowLeftRight size={11} /> Battle Slots (Tap slot to target)
-          </span>
-          <span className="text-[9px] text-slate-300 font-pixel">
-            Target: <span className="text-amber-300">{SLOT_LABELS[targetSlot]}</span>
-          </span>
-        </div>
-
-        <div className="grid grid-cols-5 gap-1.5">
-          {equipped.map((sk, idx) => {
-            const selected = targetSlot === idx;
-            const rk = Math.max(1, rankFor(sk.id));
-            return (
-              <button
-                key={`${idx}_${sk.id}`}
-                onClick={() => setTargetSlot(idx)}
-                className={`relative rounded-xl p-1.5 flex flex-col items-center justify-center gap-1 border-2 transition-all active:scale-95 ${
-                  selected
-                    ? 'bg-[#28203c] border-[#fde047] shadow-[0_0_12px_rgba(253,224,71,0.35)]'
-                    : 'bg-[#0b0e18] border-[#313854]'
-                }`}
-              >
-                <span className="font-pixel text-[7px] text-slate-400 leading-none">{SLOT_LABELS[idx]}</span>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 tabular-nums">
+              {UPGRADE_COSTS.map((c) => (
                 <div
-                  className="w-9 h-9 rounded-full bg-[#151a2c] border-2 flex items-center justify-center"
-                  style={{ borderColor: sk.accent }}
+                  key={c.label}
+                  className="px-2.5 py-2 rounded-lg bg-[#14192a] border border-[#28304a] flex items-center justify-between text-[10px]"
                 >
-                  <div className="scale-90 pointer-events-none">
-                    <SkillIconSvg icon={sk.icon} color={sk.glow} />
-                  </div>
+                  <span className="text-slate-400">{c.label}</span>
+                  <span className="font-pixel text-[9px] text-sky-300">{c.sp} SP</span>
                 </div>
-                <span className="font-pixel text-[7px] text-slate-100 truncate max-w-full leading-none">
-                  {sk.shortName}
-                </span>
-                <span className="absolute top-1 right-1 font-pixel text-[7px] text-amber-300 tabular-nums">
-                  {rk}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Secret Skill Fusion Combo Recipe Card */}
-      {fusionFirst && fusionSecond && (
-        <div
-          className="rounded-xl p-2.5 border-2 bg-gradient-to-r from-[#13172a] via-[#171d33] to-[#111829] space-y-2"
-          style={{ borderColor: fusion.accent + 'aa' }}
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
-              <Sparkles size={13} style={{ color: fusion.glow }} className="shrink-0" />
-              <span className="font-pixel text-[9px] text-amber-200 truncate">
-                Universal Fusion · Any 2 Skills
-              </span>
+              ))}
             </div>
-            <span className="shrink-0 px-1.5 py-0.5 rounded font-pixel text-[8px] border bg-cyan-500/20 border-cyan-400 text-cyan-200">
-              ALL PAIRS
-            </span>
-          </div>
-
-          <div className="text-[10px] text-slate-300 leading-snug px-0.5">
-            Combine <span className="text-cyan-200 font-semibold">any 2 different active skills</span> in sequence to trigger a dual-effect Fusion. Below is the bonus <span className="text-amber-200 font-semibold">EX Signature</span> (+45% power, either order):
-          </div>
-
-          <div className="flex items-center justify-between gap-1.5 bg-[#0b0e18]/80 rounded-lg px-2 py-1.5 border border-[#2a314d]">
-            <div className="flex flex-col items-center gap-0.5 min-w-0 flex-1">
-              <div
-                className="w-7 h-7 rounded-full bg-[#151a2c] border flex items-center justify-center"
-                style={{ borderColor: fusionFirst.accent }}
-              >
-                <div className="scale-75 pointer-events-none">
-                  <SkillIconSvg icon={fusionFirst.icon} color={fusionFirst.glow} />
-                </div>
-              </div>
-              <span className="font-pixel text-[7px] text-slate-200 truncate max-w-full">
-                {fusionFirst.shortName}
-              </span>
-            </div>
-
-            <span className="font-pixel text-[11px] text-amber-300 shrink-0">+</span>
-
-            <div className="flex flex-col items-center gap-0.5 min-w-0 flex-1">
-              <div
-                className="w-7 h-7 rounded-full bg-[#151a2c] border flex items-center justify-center"
-                style={{ borderColor: fusionSecond.accent }}
-              >
-                <div className="scale-75 pointer-events-none">
-                  <SkillIconSvg icon={fusionSecond.icon} color={fusionSecond.glow} />
-                </div>
-              </div>
-              <span className="font-pixel text-[7px] text-slate-200 truncate max-w-full">
-                {fusionSecond.shortName}
-              </span>
-            </div>
-
-            <span className="font-pixel text-[11px] text-slate-400 shrink-0">=</span>
-
-            <div className="flex flex-col items-center gap-0.5 min-w-0 flex-1">
-              <div
-                className="w-8 h-8 rounded-full bg-[#151a2c] border-2 flex items-center justify-center"
-                style={{ borderColor: fusion.accent, boxShadow: `0 0 10px ${fusion.accent}66` }}
-              >
-                <div className="scale-85 pointer-events-none">
-                  <SkillIconSvg icon={fusion.icon} color={fusion.glow} />
-                </div>
-              </div>
-              <span className="font-pixel text-[7px] truncate max-w-full" style={{ color: fusion.glow }}>
-                {fusion.shortName}
-              </span>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-300 leading-snug px-0.5">
-            <span className="min-w-0">
-              <span className="font-pixel text-[9px] text-amber-200 mr-1">EX {fusion.name}:</span>
-              {fusion.desc}
-            </span>
-            <span
-              className={`shrink-0 px-1.5 py-0.5 rounded font-pixel text-[7px] border ${
-                fusionReadyToUse
-                  ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                  : 'bg-amber-500/15 border-amber-400/70 text-amber-200'
-              }`}
-            >
-              {fusionReadyToUse ? 'EX READY' : 'OPTIONAL'}
-            </span>
+            <p className="text-[10px] text-slate-400 leading-snug">
+              Find Skill Books from Mini-Bosses, Stage Bosses, or purchase them in the Town Shop.
+            </p>
           </div>
         </div>
       )}
 
-      {/* 3-Tier Visual Skill Tree */}
-      <div className="space-y-1.5">
-        {tiers.map((t, tIdx) => {
-          const tierSkills = skills.filter((s) => s.tier === t.tier);
-          return (
-            <div key={t.tier} className="space-y-1.5">
-              {tIdx > 0 && (
-                <div className="flex items-center justify-center py-0.5 text-[#5b658a]">
-                  <div className="h-[1px] flex-1 bg-[#2c334d]" />
-                  <ArrowDown size={13} className="mx-2 text-amber-400/70" />
-                  <div className="h-[1px] flex-1 bg-[#2c334d]" />
-                </div>
-              )}
-
-              <div className="flex items-baseline justify-between px-1">
-                <span className="font-pixel text-[10px] text-amber-200">{t.title}</span>
-                <span className="text-[10px] text-slate-400">{t.subtitle}</span>
-              </div>
-
-              <div className={`grid gap-2 ${tierSkills.length === 2 || tierSkills.length === 4 ? 'grid-cols-1 sm:grid-cols-2' : 'grid-cols-1 sm:grid-cols-3'}`}>
-                {tierSkills.map((sk) => {
-                  const rank = rankFor(sk.id);
-                  const unlocked = Boolean(activeAdv) || rank > 0;
-                  const parentSkill = sk.requires ? skills.find((s) => s.id === sk.requires) : undefined;
-                  const prereqMet = Boolean(activeAdv) || !sk.requires || (ranks[sk.requires] ?? 0) > 0;
-                  const equippedIdx = equipped.findIndex((e) => e.id === sk.id);
-                  const upgradeable = canUnlockSkill(sk);
-                  const effRank = Math.max(1, rank);
-                  const isMax = rank >= sk.maxRank;
-                  const curMultPct = Math.round(getSkillRankMultiplier(effRank) * 100);
-                  const nextMultPct = Math.round(getSkillRankMultiplier(Math.min(sk.maxRank, effRank + 1)) * 100);
-                  const curCd = getSkillRankCooldown(sk.cooldown, effRank);
-                  const nextCd = getSkillRankCooldown(sk.cooldown, Math.min(sk.maxRank, effRank + 1));
-                  const isBasic = sk.slotIndex === 0 || sk.manaCost === 0 && sk.cooldown <= 0.6;
-                  const rankNote = getSkillRankBonusNote(sk, effRank);
-                  const nextNote = unlocked && !isMax ? getSkillRankBonusNote(sk, effRank + 1) : '';
-                  const noteChanges = Boolean(nextNote && nextNote !== rankNote);
-                  const justUp = recentUpId === sk.id;
-
-                  return (
-                    <div
-                      key={sk.id}
-                      className={`rounded-xl border-2 p-2.5 flex flex-col justify-between gap-2 transition-all ${
-                        justUp
-                          ? 'bg-[#222846] border-[#fde047] shadow-[0_0_16px_rgba(253,224,71,0.45)] scale-[1.01]'
-                          : equippedIdx >= 0
-                          ? 'bg-[#1a1c32] border-amber-400/80'
-                          : unlocked
-                          ? 'bg-[#131727] border-[#3d4768]'
-                          : prereqMet
-                          ? 'bg-[#0f1320] border-[#333c57]'
-                          : 'bg-[#0b0d16] border-[#24293d] opacity-75'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        {/* Icon */}
-                        <div
-                          className="relative w-11 h-11 rounded-full bg-[#090c14] border-2 flex items-center justify-center shrink-0"
-                          style={{
-                            borderColor: unlocked ? sk.accent : '#334155',
-                            boxShadow: unlocked ? `0 0 10px ${sk.accent}55` : 'none',
-                          }}
-                        >
-                          <div className={unlocked ? '' : 'opacity-45'}>
-                            <SkillIconSvg icon={sk.icon} color={unlocked ? sk.glow : '#94a3b8'} />
-                          </div>
-                          {!unlocked && (
-                            <div className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-[#1e293b] border border-slate-500 flex items-center justify-center">
-                              <Lock size={9} className="text-slate-300" />
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Title + Effect Tag + Stats */}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1">
-                            <span className="font-pixel text-[10px] text-white truncate">{sk.name}</span>
-                            {equippedIdx >= 0 && (
-                              <span className="font-pixel text-[8px] text-amber-300 shrink-0">
-                                {SLOT_LABELS[equippedIdx]}
-                              </span>
-                            )}
-                          </div>
-                          <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 mt-0.5 text-[9px]">
-                            <span style={{ color: BRANCH_COLOR[sk.branch] }} className="font-semibold">
-                              {sk.effectTag}
-                            </span>
-                            <span className="text-slate-500">·</span>
-                            <span className="text-sky-300 tabular-nums">{sk.manaCost} MP</span>
-                            <span className="text-slate-500">·</span>
-                            <span className="text-slate-200 tabular-nums">
-                              {isBasic ? `${sk.cooldown}s` : `${curCd}s`}
-                              {!isBasic && unlocked && !isMax && nextCd < curCd && (
-                                <span className="text-emerald-400"> → {nextCd}s</span>
-                              )}
-                            </span>
-                          </div>
-                          <p className="text-[10px] text-slate-300 leading-snug mt-1">{sk.desc}</p>
-                        </div>
-                      </div>
-
-                      {/* Live Rank Scaling Readout */}
-                      <div className="bg-[#0a0d16] border border-[#262e48] rounded-lg px-2 py-1.5 space-y-0.5 text-[9px] tabular-nums">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-slate-400">Rank Power</span>
-                          {unlocked && !isMax ? (
-                            <span className="font-semibold text-amber-200">
-                              {curMultPct}% <span className="text-emerald-400">→ {nextMultPct}%</span>
-                            </span>
-                          ) : (
-                            <span className="font-semibold" style={{ color: isMax ? '#fde047' : '#cbd5e1' }}>
-                              {isMax ? `MAX ${curMultPct}%` : `R1 ${curMultPct}% · R${sk.maxRank} ${Math.round(getSkillRankMultiplier(sk.maxRank) * 100)}%`}
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[9px] text-sky-200/90 leading-snug">
-                          {noteChanges ? `${rankNote} → ${nextNote}` : rankNote}
-                        </div>
-                      </div>
-
-                      {/* Rank Pips + Rank Status */}
-                      <div className="flex items-center justify-between gap-2 pt-0.5">
-                        <div className="flex items-center gap-1">
-                          {Array.from({ length: sk.maxRank }).map((_, i) => (
-                            <span
-                              key={i}
-                              className="w-2.5 h-2.5 rounded-full border"
-                              style={{
-                                backgroundColor: i < rank ? sk.accent : '#090c14',
-                                borderColor: i < rank ? sk.glow : '#3a425e',
-                              }}
-                            />
-                          ))}
-                        </div>
-                        <span className="text-[9px] text-slate-400 tabular-nums">
-                          {rank > 0 ? `R${rank}/${sk.maxRank}` : parentSkill && !prereqMet ? `Need ${parentSkill.shortName}` : 'Locked'}
-                        </span>
-                      </div>
-
-                      {/* Action Buttons */}
-                      <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                        <button
-                          onClick={() => handleUpgrade(sk)}
-                          disabled={!upgradeable}
-                          className={`h-9 rounded-lg font-pixel text-[8px] flex items-center justify-center gap-1 border active:scale-95 transition-transform ${
-                            upgradeable
-                              ? unlocked
-                                ? 'bg-gradient-to-b from-sky-600 to-sky-800 border-sky-300 text-white'
-                                : 'bg-gradient-to-b from-emerald-600 to-emerald-800 border-emerald-300 text-white'
-                              : 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
-                          }`}
-                        >
-                          <Sparkles size={10} />
-                          {isMax
-                            ? 'MAX'
-                            : unlocked
-                            ? `R${rank + 1} · ${getSkillUpgradeCost(rank)} SP`
-                            : `Unlock · ${getSkillUpgradeCost(0)} SP`}
-                        </button>
-
-                        <button
-                          onClick={() => handleEquip(sk)}
-                          disabled={!unlocked || equippedIdx === targetSlot}
-                          className={`h-9 rounded-lg font-pixel text-[9px] flex items-center justify-center gap-1 border active:scale-95 transition-transform ${
-                            !unlocked
-                              ? 'bg-[#101420] border-[#2d334c] text-slate-500 cursor-not-allowed'
-                              : equippedIdx === targetSlot
-                              ? 'bg-[#2a2210] border-amber-400/70 text-amber-300 cursor-default'
-                              : 'rpg-btn-stone border-amber-400/75 text-amber-100'
-                          }`}
-                        >
-                          {equippedIdx === targetSlot ? 'Active' : `→ ${SLOT_LABELS[targetSlot]}`}
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+      {/* ====== FUSION TAB ====== */}
+      {tab === 'fusion' && (
+        <div className="space-y-3">
+          <div className="rounded-xl bg-[#121626] border border-[#2f3856] p-3.5 space-y-2">
+            <div className="font-pixel text-[10px] text-cyan-200 flex items-center gap-1.5">
+              <Sparkles size={13} className="text-cyan-300" /> Universal Skill Fusion
             </div>
-          );
-        })}
-      </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              Cast <strong className="text-white">any 2 different active skills</strong> back-to-back in battle to unleash a combined dual-effect Fusion strike.
+            </p>
+          </div>
+
+          {fusionFirst && fusionSecond && (
+            <div
+              className="rounded-xl p-4 border bg-[#121626] space-y-3.5"
+              style={{ borderColor: `${fusion.accent}aa` }}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] text-amber-300 font-medium">
+                    EX Signature Combo · +45% Power
+                  </div>
+                  <h3
+                    className="font-pixel text-xs sm:text-sm"
+                    style={{ color: fusion.glow }}
+                  >
+                    {fusion.name}
+                  </h3>
+                </div>
+                <span
+                  className={`text-[10px] font-medium shrink-0 ${
+                    fusionReadyToUse ? 'text-emerald-400' : 'text-amber-300'
+                  }`}
+                >
+                  {fusionReadyToUse ? 'Equipped & Ready' : 'Optional Pair'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 bg-[#0b0e18] rounded-xl px-3 py-3 border border-[#2a314d]">
+                <div className="flex flex-col items-center gap-1.5 min-w-0 flex-1">
+                  <div
+                    className="w-11 h-11 rounded-full bg-[#151a2c] border-2 flex items-center justify-center"
+                    style={{ borderColor: fusionFirst.accent }}
+                  >
+                    <SkillIconSvg icon={fusionFirst.icon} color={fusionFirst.glow} />
+                  </div>
+                  <span className="font-pixel text-[9px] text-slate-100 truncate max-w-full">
+                    {fusionFirst.shortName}
+                  </span>
+                </div>
+
+                <span className="font-pixel text-sm text-amber-300 shrink-0">+</span>
+
+                <div className="flex flex-col items-center gap-1.5 min-w-0 flex-1">
+                  <div
+                    className="w-11 h-11 rounded-full bg-[#151a2c] border-2 flex items-center justify-center"
+                    style={{ borderColor: fusionSecond.accent }}
+                  >
+                    <SkillIconSvg icon={fusionSecond.icon} color={fusionSecond.glow} />
+                  </div>
+                  <span className="font-pixel text-[9px] text-slate-100 truncate max-w-full">
+                    {fusionSecond.shortName}
+                  </span>
+                </div>
+
+                <span className="font-pixel text-sm text-slate-400 shrink-0">=</span>
+
+                <div className="flex flex-col items-center gap-1.5 min-w-0 flex-1">
+                  <div
+                    className="w-12 h-12 rounded-full bg-[#151a2c] border-2 flex items-center justify-center"
+                    style={{
+                      borderColor: fusion.accent,
+                      boxShadow: `0 0 12px ${fusion.accent}66`,
+                    }}
+                  >
+                    <SkillIconSvg icon={fusion.icon} color={fusion.glow} />
+                  </div>
+                  <span
+                    className="font-pixel text-[9px] truncate max-w-full"
+                    style={{ color: fusion.glow }}
+                  >
+                    {fusion.shortName}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-xs text-slate-300 leading-relaxed">{fusion.desc}</p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
